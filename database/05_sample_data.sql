@@ -132,11 +132,53 @@ INSERT INTO Screening (CinemaID, RoomNumber, ScreenDate, StartTime, MovieID, For
 -- TODO(Tài): TicketCombo
 -- ---------------------------------------------------------------------
 
--- ---------------------------------------------------------------------
--- MODULE 3 (Hoàng)
--- TODO(Hoàng): Promotion, Booking, Ticket, Payment
---   Booking tại quầy dùng StaffID 6, 7, 8 (đang Active).
--- ---------------------------------------------------------------------
+SET @d   = @module2_screen_date;
+SET @now = NOW();
+
+INSERT INTO Promotion (PromotionID, PromoCode, PromotionName, DiscountType, DiscountValue, StartDate, EndDate, UsageLimit) VALUES
+(1, 'WELCOME10', 'Welcome offer 10% for new members', 'Percentage', 10,    DATE_SUB(CURDATE(), INTERVAL 30 DAY), DATE_ADD(CURDATE(), INTERVAL 60 DAY), 100),
+(2, 'STUDENT20', 'Student discount 20%',              'Percentage', 20,    DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 50),
+(3, 'GIAM30K',   'Discount 30,000 VND per booking',   'Fixed',      30000, DATE_SUB(CURDATE(), INTERVAL 5 DAY),  DATE_ADD(CURDATE(), INTERVAL 25 DAY), 20),
+(4, 'TET2026',   'Lunar New Year 50,000 VND (ended)', 'Fixed',      50000, DATE_SUB(CURDATE(), INTERVAL 90 DAY), DATE_SUB(CURDATE(), INTERVAL 60 DAY), 200),
+(5, 'VIPONLY15', 'VIP flash sale 15%, one booking',   'Percentage', 15,    DATE_SUB(CURDATE(), INTERVAL 1 DAY),  DATE_ADD(CURDATE(), INTERVAL 10 DAY), 1);
+
+INSERT INTO Booking (BookingID, ClientID, StaffID, PromotionID, TicketComboID, BookingTime, Channel, Status) VALUES
+(1, 11, NULL, 1,    NULL, DATE_SUB(@now, INTERVAL 6 MINUTE), 'Online',  'Paid'),
+(2, 12, 6,    NULL, NULL, DATE_SUB(@now, INTERVAL 5 MINUTE), 'Counter', 'Paid'),
+(3, 13, NULL, 3,    NULL, DATE_SUB(@now, INTERVAL 5 MINUTE), 'Online',  'Paid'),
+(4, 14, NULL, NULL, NULL, DATE_SUB(@now, INTERVAL 1 MINUTE), 'Online',  'Holding'),
+(5, 15, NULL, NULL, NULL, DATE_SUB(@now, INTERVAL 2 HOUR),   'Online',  'Holding'),
+(6, 16, 7,    2,    NULL, DATE_SUB(@now, INTERVAL 4 MINUTE), 'Counter', 'Paid'),
+(7, 12, NULL, 5,    NULL, DATE_SUB(@now, INTERVAL 3 MINUTE), 'Online',  'Paid');
+
+INSERT INTO Ticket (BookingID, TicketNo, CinemaID, RoomNumber, SeatRow, SeatNumber, ScreenDate, StartTime, Price) VALUES
+(1, 1, 1, 1, 'A', 1, @d, '10:00:00',  90000),
+(1, 2, 1, 1, 'A', 2, @d, '10:00:00',  90000),
+(2, 1, 1, 2, 'A', 1, @d, '10:00:00', 180000),
+(3, 1, 2, 1, 'A', 1, @d, '14:00:00', 220000),
+(4, 1, 3, 1, 'A', 1, @d, '18:30:00', 250000),
+(5, 1, 1, 1, 'A', 1, @d, '11:50:00',  90000);
+
+CALL sp_ExpireHoldingBookings();
+
+INSERT INTO Ticket (BookingID, TicketNo, CinemaID, RoomNumber, SeatRow, SeatNumber, ScreenDate, StartTime, Price) VALUES
+(6, 1, 1, 1, 'A', 1, @d, '11:50:00',  90000),
+(6, 2, 1, 1, 'A', 2, @d, '11:50:00',  90000);
+
+INSERT INTO Payment (PaymentID, BookingID, Amount, Method, Partner, Status, PaymentTime, TransactionRef) VALUES
+(1, 1, 162000, 'EWallet', 'MoMo',        'Failed',  DATE_SUB(@now, INTERVAL 5 MINUTE), 'MOMO-240001'),
+(2, 1, 162000, 'EWallet', 'MoMo',        'Success', DATE_SUB(@now, INTERVAL 4 MINUTE), 'MOMO-240002'),
+(3, 2, 180000, 'Cash',    NULL,          'Success', DATE_SUB(@now, INTERVAL 4 MINUTE), NULL),
+(4, 3, 190000, 'Card',    'Vietcombank', 'Success', DATE_SUB(@now, INTERVAL 3 MINUTE), 'VCB-88120345'),
+(5, 4, 250000, 'EWallet', 'ZaloPay',     'Pending', @now,                              'ZLP-55001'),
+(6, 6, 144000, 'Cash',    NULL,          'Success', DATE_SUB(@now, INTERVAL 3 MINUTE), NULL);
+
+UPDATE Ticket SET Status = 'Cancelled' WHERE BookingID = 6 AND TicketNo = 2;
+
+INSERT INTO Ticket (BookingID, TicketNo, CinemaID, RoomNumber, SeatRow, SeatNumber, ScreenDate, StartTime, Price) VALUES
+(7, 1, 1, 1, 'A', 2, @d, '11:50:00',  90000);
+INSERT INTO Payment (PaymentID, BookingID, Amount, Method, Partner, Status, PaymentTime, TransactionRef) VALUES
+(7, 7, 76500, 'Card', 'Techcombank', 'Success', DATE_SUB(@now, INTERVAL 2 MINUTE), 'TCB-70012398');
 
 -- ---------------------------------------------------------------------
 -- MODULE 4 (Tài)
