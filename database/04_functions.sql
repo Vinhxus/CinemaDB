@@ -83,6 +83,90 @@ DELIMITER ;
 
 
 -- F2 (Tài): Kiểm tra TicketCombo của một booking (SeatCount, SeatType, Format), dùng cursor.
--- TODO(Tài): viết thân hàm. Backend đang gọi đúng tên dưới đây:
---   fn_CheckTicketCombo(p_BookingID INT) RETURNS VARCHAR(255)
---   Trả về 'OK' hoặc chuỗi mô tả lỗi cụ thể.
+-- Dựa trên hàm của Tài, sửa cho khớp bảng TicketCombo / Ticket của nhóm.
+-- Trả về 'OK' (hợp lệ hoặc booking không dùng combo) hoặc chuỗi mô tả lỗi.
+DELIMITER $$
+
+DROP FUNCTION IF EXISTS fn_CheckCombo $$
+CREATE FUNCTION fn_CheckCombo(p_BookingID INT)
+RETURNS VARCHAR(255)
+NOT DETERMINISTIC
+READS SQL DATA
+BEGIN
+    DECLARE v_found          INT DEFAULT 0;
+    DECLARE v_combo_id       INT;
+    DECLARE v_combo_name     VARCHAR(100);
+    DECLARE v_req_qty        INT;
+    DECLARE v_req_seat       VARCHAR(10);
+    DECLARE v_req_format     VARCHAR(5);
+    DECLARE v_food_items     INT DEFAULT 0;
+    DECLARE v_actual_match   INT DEFAULT 0;
+    DECLARE v_total_req      INT DEFAULT 0;
+    DECLARE v_total_tickets  INT DEFAULT 0;
+    DECLARE v_done           BOOLEAN DEFAULT FALSE;
+
+    DECLARE cur_combos CURSOR FOR
+        SELECT c.ProductID, p.ProductName, (oi.Quantity * c.TicketCount) AS ReqTickets, c.SeatType, c.Format
+        FROM OrderItem oi
+        JOIN Product p ON p.ProductID = oi.ProductID
+        JOIN Combo c   ON c.ProductID = oi.ProductID
+        WHERE oi.BookingID = p_BookingID;
+
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = TRUE;
+
+    IF p_BookingID IS NULL OR p_BookingID <= 0 THEN
+        RETURN 'BookingID must be a positive interger';
+    END IF;
+
+    SELECT COUNT(*) INTO v_found FROM Booking WHERE BookingID = p_BookingID;
+    IF v_found = 0 THEN
+        RETURN 'Booking not exist';
+    END IF;
+
+    OPEN cur_combos;
+    combo_loop: LOOP
+        FETCH cur_combos INTO v_combo_id, v_combo_name, v_req_qty, v_req_seat, v_req_format;
+        IF v_done THEN
+            LEAVE combo_loop;
+        END IF;
+
+        SELECT COUNT(*) INTO v_food_items FROM ComboDetail WHERE ComboID = v_combo_id;
+        IF v_food_items = 0 THEN
+            CLOSE cur_combos;
+            RETURN CONCAT('Configuration error', v_combo_name, ' food/drink has not been included yet');
+        END IF;
+
+        SET v_total_req = v_total_req + v_req_qty;
+
+        SELECT COUNT(*) INTO v_actual_match
+        FROM Ticket t
+        JOIN Seat st      ON st.CinemaID = t.CinemaID AND st.RoomNumber = t.RoomNumber
+                         AND st.SeatRow = t.SeatRow   AND st.SeatNumber = t.SeatNumber
+        JOIN Screening sc ON sc.CinemaID = t.CinemaID     AND sc.RoomNumber = t.RoomNumber
+                         AND sc.ScreenDate = t.ScreenDate AND sc.StartTime = t.StartTime
+        WHERE t.BookingID = p_BookingID
+          AND t.Status IN ('Valid', 'CheckedIn')
+          AND st.SeatType = v_req_seat
+          AND sc.Format   = v_req_format;
+
+        IF v_actual_match < v_req_qty THEN
+            CLOSE cur_combos;
+            RETURN CONCAT('not enough ticket ', v_combo_name, ': require ', v_req_qty,
+                          ' ticket ', v_req_format, ' ', v_req_seat, ', has ', v_actual_match);
+        END IF;
+    END LOOP;
+    CLOSE cur_combos;
+
+    SELECT COUNT(*) INTO v_total_tickets
+    FROM Ticket
+    WHERE BookingID = p_BookingID AND Status IN ('Valid', 'CheckedIn');
+
+    IF v_total_tickets < v_total_req THEN
+        RETURN CONCAT('not enough ticket: does not meet the combo requirement ', v_total_req,
+                      ' ticket, booking has ', v_total_tickets, ' ticket');
+    END IF;
+
+    RETURN 'OK';
+END $$
+
+DELIMITER ;
