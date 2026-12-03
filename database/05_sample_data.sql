@@ -129,8 +129,13 @@ INSERT INTO Screening (CinemaID, RoomNumber, ScreenDate, StartTime, MovieID, For
 
 -- ---------------------------------------------------------------------
 -- MODULE 4 phần TicketCombo (Tài) — cần có trước Booking
--- TODO(Tài): TicketCombo
 -- ---------------------------------------------------------------------
+INSERT INTO TicketCombo (TicketComboID, ComboName, StartDate, EndDate, Format, SeatType, SeatCount, ComboPrice) VALUES
+(1, 'Combo đôi ghế thường 2D', DATE_SUB(CURDATE(), INTERVAL 30 DAY), DATE_ADD(CURDATE(), INTERVAL 60 DAY), '2D', 'Standard', 2, 150000),
+(2, 'Combo VIP 3D',            DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_ADD(CURDATE(), INTERVAL 45 DAY), '3D', 'VIP',      1, 160000),
+(3, 'Combo ghế đôi 3D',        DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 30 DAY), '3D', 'Couple',   1, 200000),
+(4, 'Combo VIP 2D',            DATE_SUB(CURDATE(), INTERVAL 5 DAY),  DATE_ADD(CURDATE(), INTERVAL 20 DAY), '2D', 'VIP',      1, 220000),
+(5, 'Combo nhóm 4 người 2D',   DATE_SUB(CURDATE(), INTERVAL 1 DAY),  DATE_ADD(CURDATE(), INTERVAL 90 DAY), '2D', 'Standard', 4, 280000);
 
 SET @d   = @module2_screen_date;
 SET @now = NOW();
@@ -181,6 +186,102 @@ UPDATE Payment SET Status = 'Success' WHERE PaymentID = 7;
 
 -- ---------------------------------------------------------------------
 -- MODULE 4 (Tài)
--- TODO(Tài): Product, SingleItem, FoodCombo, ComboDetail, OrderItem,
---            Review, MovieReview, ServiceReview
 -- ---------------------------------------------------------------------
+-- Sản phẩm 1-5: món lẻ | 6-10: combo bắp nước
+INSERT INTO Product (ProductID, ProductName, Description, Price, ProductType) VALUES
+(1,  'Bắp rang bơ vừa',   'Bắp rang vị bơ, cỡ M',          55000,  'SingleItem'),
+(2,  'Bắp phô mai lớn',   'Bắp rang vị phô mai, cỡ L',     69000,  'SingleItem'),
+(3,  'Coca-Cola vừa',     'Nước ngọt có ga, cỡ M',         32000,  'SingleItem'),
+(4,  'Trà đào lớn',       'Trà đào, cỡ L',                 39000,  'SingleItem'),
+(5,  'Snack khoai tây',   'Khoai tây lát vị tự nhiên',     25000,  'SingleItem'),
+(6,  'Combo Solo',        '1 bắp vừa + 1 Coca',            87000,  'FoodCombo'),
+(7,  'Combo Đôi',         '1 bắp lớn + 2 Coca',            133000, 'FoodCombo'),
+(8,  'Combo Trà Đào',     '1 bắp vừa + 1 trà đào',         94000,  'FoodCombo'),
+(9,  'Combo Ăn Vặt',      '1 snack + 1 Coca',              57000,  'FoodCombo'),
+(10, 'Combo Gia Đình',    '2 bắp lớn + 4 Coca',            266000, 'FoodCombo');
+
+INSERT INTO SingleItem (ProductID, Category, Size, Flavor) VALUES
+(1, 'Popcorn', 'M',  'Bơ'),
+(2, 'Popcorn', 'L',  'Phô mai'),
+(3, 'Drink',   'M',  'Cola'),
+(4, 'Drink',   'L',  'Đào'),
+(5, 'Snack',   NULL, 'Tự nhiên');
+
+INSERT INTO FoodCombo (ProductID, StartDate, EndDate, DiscountPrice) VALUES
+(6,  DATE_SUB(CURDATE(), INTERVAL 30 DAY), DATE_ADD(CURDATE(), INTERVAL 60 DAY), 79000),
+(7,  DATE_SUB(CURDATE(), INTERVAL 30 DAY), DATE_ADD(CURDATE(), INTERVAL 60 DAY), 115000),
+(8,  DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 85000),
+(9,  DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 49000),
+(10, DATE_SUB(CURDATE(), INTERVAL 5 DAY),  DATE_ADD(CURDATE(), INTERVAL 90 DAY), 229000);
+
+INSERT INTO ComboDetail (FoodComboID, SingleItemID, Quantity) VALUES
+(6, 1, 1), (6, 3, 1),
+(7, 2, 1), (7, 3, 2),
+(8, 1, 1), (8, 4, 1),
+(9, 5, 1), (9, 3, 1),
+(10, 2, 2), (10, 3, 4);
+
+-- Booking 8-11 dùng TicketCombo để demo hàm fn_CheckTicketCombo:
+--   8: hợp lệ | 9: thiếu vé | 10: sai định dạng | 11: sai loại ghế
+-- Dùng suất chiếu riêng vì ghế của các suất ở trên đã được đặt.
+SET @d2 = DATE_ADD(@d, INTERVAL 1 DAY);
+
+INSERT INTO Screening (CinemaID, RoomNumber, ScreenDate, StartTime, MovieID, Format) VALUES
+(1, 1, @d2, '10:00:00', 1, '2D'),
+(1, 1, @d2, '13:00:00', 2, '2D'),
+(1, 2, @d2, '10:00:00', 3, '2D'),
+(3, 1, @d2, '18:30:00', 5, '2D');
+
+INSERT INTO Booking (BookingID, ClientID, StaffID, PromotionID, TicketComboID, BookingTime, Channel, Status) VALUES
+(8,  11, NULL, NULL, 1, DATE_SUB(@now, INTERVAL 3 MINUTE), 'Online',  'Paid'),
+(9,  14, 6,    NULL, 1, DATE_SUB(@now, INTERVAL 2 MINUTE), 'Counter', 'Holding'),
+(10, 15, NULL, NULL, 2, DATE_SUB(@now, INTERVAL 2 MINUTE), 'Online',  'Holding'),
+(11, 16, NULL, NULL, 1, DATE_SUB(@now, INTERVAL 1 MINUTE), 'Online',  'Holding');
+
+INSERT INTO Ticket (BookingID, TicketNo, CinemaID, RoomNumber, SeatRow, SeatNumber, ScreenDate, StartTime, Price) VALUES
+(8,  1, 1, 1, 'A', 1, @d2, '10:00:00',  90000),
+(8,  2, 1, 1, 'A', 2, @d2, '10:00:00',  90000),
+(9,  1, 1, 1, 'A', 1, @d2, '13:00:00',  90000),
+(10, 1, 3, 1, 'A', 1, @d2, '18:30:00', 250000),
+(11, 1, 1, 2, 'A', 1, @d2, '10:00:00', 180000);
+
+INSERT INTO OrderItem (BookingID, ProductID, Quantity, UnitPrice) VALUES
+(8,  7, 1, 115000),
+(8,  5, 2, 25000),
+(8,  4, 1, 39000),
+(9,  6, 1, 79000),
+(10, 8, 1, 85000),
+(11, 3, 2, 32000);
+
+-- Thanh toán booking 8: lấy đúng TotalAmount do trigger tính
+INSERT INTO Payment (PaymentID, BookingID, Amount, Method, Partner, Status, PaymentTime, TransactionRef)
+SELECT 8, BookingID, TotalAmount, 'EWallet', 'MoMo', 'Pending', @now, 'MOMO-240008'
+FROM Booking WHERE BookingID = 8;
+UPDATE Payment SET Status = 'Success' WHERE PaymentID = 8;
+
+-- Review chỉ viết trên booking đã thanh toán (1, 2, 3, 6, 7), đúng khách và đúng phim / rạp
+INSERT INTO Review (ReviewID, ClientID, BookingID, Comment, CreatedAt, ReviewType) VALUES
+(1,  11, 1, 'Cốt truyện cuốn hút, đoạn kết bất ngờ.',   DATE_SUB(@now, INTERVAL 5 DAY),    'Movie'),
+(2,  12, 2, 'Cảnh quay vùng núi rất đẹp.',              DATE_SUB(@now, INTERVAL 4 DAY),    'Movie'),
+(3,  13, 3, 'Nội dung ổn nhưng hơi dài.',               DATE_SUB(@now, INTERVAL 3 DAY),    'Movie'),
+(4,  16, 6, 'Nhẹ nhàng, xem rất dễ chịu.',              DATE_SUB(@now, INTERVAL 2 DAY),    'Movie'),
+(5,  12, 7, 'Hình ảnh Hội An đẹp, nhịp phim hơi chậm.', DATE_SUB(@now, INTERVAL 1 DAY),    'Movie'),
+(6,  11, 1, 'Phòng chiếu sạch sẽ.',                     DATE_SUB(@now, INTERVAL 5 DAY),    'Service'),
+(7,  12, 2, 'Âm thanh phòng IMAX rất tốt.',             DATE_SUB(@now, INTERVAL 4 DAY),    'Service'),
+(8,  13, 3, 'Phải xếp hàng chờ hơi lâu.',               DATE_SUB(@now, INTERVAL 3 DAY),    'Service'),
+(9,  16, 6, 'Nhân viên hỗ trợ nhiệt tình.',             DATE_SUB(@now, INTERVAL 2 DAY),    'Service'),
+(10, 12, 7, 'Máy lạnh hơi yếu.',                        DATE_SUB(@now, INTERVAL 1 DAY),    'Service');
+
+INSERT INTO MovieReview (ReviewID, MovieID, Score, LikeCount) VALUES
+(1, 1, 5, 12),
+(2, 3, 4, 7),
+(3, 4, 3, 2),
+(4, 2, 5, 9),
+(5, 2, 4, 3);
+
+INSERT INTO ServiceReview (ReviewID, CinemaID, Score, Status) VALUES
+(6,  1, 5, 'Published'),
+(7,  1, 4, 'Published'),
+(8,  2, 3, 'Pending'),
+(9,  1, 5, 'Published'),
+(10, 1, 2, 'Hidden');

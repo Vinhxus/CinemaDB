@@ -412,6 +412,34 @@ DELIMITER ;
 
 -- P2 (Tài): Thống kê điểm review theo phim — JOIN nhiều bảng, aggregate,
 -- GROUP BY, HAVING, WHERE, ORDER BY.
--- TODO(Tài): viết thân thủ tục. Backend đang gọi đúng tên và tham số dưới đây:
---   CALL sp_ReviewStatsByMovie(p_GenreID INT, p_FromDate DATE, p_MinReviews INT)
---   Gợi ý cột trả về: MovieID, Title, ReviewCount, AvgScore
+-- Dựa trên thủ tục của Tài, sửa tên và tham số cho khớp database và backend.
+-- Tham số NULL = không lọc theo tiêu chí đó. p_FromDate lọc theo ngày viết review.
+DELIMITER $$
+
+DROP PROCEDURE IF EXISTS sp_ReviewStatsByMovie $$
+CREATE PROCEDURE sp_ReviewStatsByMovie(
+    IN p_GenreID    INT,
+    IN p_FromDate   DATE,
+    IN p_MinReviews INT
+)
+BEGIN
+    SELECT  m.MovieID,
+            m.Title,
+            m.Language,
+            m.ReleaseDate,
+            COUNT(mr.ReviewID)      AS TotalReviews,
+            ROUND(AVG(mr.Score), 2) AS AvgScore,
+            SUM(mr.LikeCount)       AS TotalLikes
+    FROM Movie m
+    JOIN MovieReview mr ON mr.MovieID = m.MovieID
+    JOIN Review      r  ON r.ReviewID = mr.ReviewID
+    WHERE (p_GenreID IS NULL OR EXISTS (
+              SELECT 1 FROM MovieGenre mg
+              WHERE mg.MovieID = m.MovieID AND mg.GenreID = p_GenreID))
+      AND (p_FromDate IS NULL OR r.CreatedAt >= p_FromDate)
+    GROUP BY m.MovieID, m.Title, m.Language, m.ReleaseDate
+    HAVING COUNT(mr.ReviewID) >= COALESCE(p_MinReviews, 0)
+    ORDER BY AvgScore DESC, TotalReviews DESC, m.Title;
+END $$
+
+DELIMITER ;
