@@ -128,15 +128,8 @@ INSERT INTO Screening (CinemaID, RoomNumber, ScreenDate, StartTime, MovieID, For
 
 
 -- ---------------------------------------------------------------------
--- MODULE 4 phần TicketCombo (Tài) — cần có trước Booking
+-- MODULE 4 phần TicketCombo (Tài) — cần có trước Booking đã xóa và thay lại bằng module 3
 -- ---------------------------------------------------------------------
-INSERT INTO TicketCombo (TicketComboID, ComboName, StartDate, EndDate, Format, SeatType, SeatCount, ComboPrice) VALUES
-(1, 'Combo đôi ghế thường 2D', DATE_SUB(CURDATE(), INTERVAL 30 DAY), DATE_ADD(CURDATE(), INTERVAL 60 DAY), '2D', 'Standard', 2, 150000),
-(2, 'Combo VIP 3D',            DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_ADD(CURDATE(), INTERVAL 45 DAY), '3D', 'VIP',      1, 160000),
-(3, 'Combo ghế đôi 3D',        DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 30 DAY), '3D', 'Couple',   1, 200000),
-(4, 'Combo VIP 2D',            DATE_SUB(CURDATE(), INTERVAL 5 DAY),  DATE_ADD(CURDATE(), INTERVAL 20 DAY), '2D', 'VIP',      1, 220000),
-(5, 'Combo nhóm 4 người 2D',   DATE_SUB(CURDATE(), INTERVAL 1 DAY),  DATE_ADD(CURDATE(), INTERVAL 90 DAY), '2D', 'Standard', 4, 280000);
-
 SET @d   = @module2_screen_date;
 SET @now = NOW();
 
@@ -147,14 +140,14 @@ INSERT INTO Promotion (PromotionID, PromoCode, PromotionName, DiscountType, Disc
 (4, 'TET2026',   'Lunar New Year 50,000 VND (ended)', 'Fixed',      50000, DATE_SUB(CURDATE(), INTERVAL 90 DAY), DATE_SUB(CURDATE(), INTERVAL 60 DAY), 200),
 (5, 'VIPONLY15', 'VIP flash sale 15%, one booking',   'Percentage', 15,    DATE_SUB(CURDATE(), INTERVAL 1 DAY),  DATE_ADD(CURDATE(), INTERVAL 10 DAY), 1);
 
-INSERT INTO Booking (BookingID, ClientID, StaffID, PromotionID, TicketComboID, BookingTime, Channel, Status) VALUES
-(1, 11, NULL, 1,    NULL, DATE_SUB(@now, INTERVAL 6 MINUTE), 'Online',  'Paid'),
-(2, 12, 6,    NULL, NULL, DATE_SUB(@now, INTERVAL 5 MINUTE), 'Counter', 'Paid'),
-(3, 13, 8,    3,    NULL, DATE_SUB(@now, INTERVAL 5 MINUTE), 'Counter', 'Paid'),
-(4, 14, NULL, NULL, NULL, DATE_SUB(@now, INTERVAL 1 MINUTE), 'Online',  'Holding'),
-(5, 15, NULL, NULL, NULL, DATE_SUB(@now, INTERVAL 2 HOUR),   'Online',  'Expired'),
-(6, 16, 7,    2,    NULL, DATE_SUB(@now, INTERVAL 4 MINUTE), 'Counter', 'Paid'),
-(7, 12, NULL, 5,    NULL, DATE_SUB(@now, INTERVAL 3 MINUTE), 'Online',  'Paid');
+INSERT INTO Booking (BookingID, ClientID, StaffID, PromotionID, BookingTime, Channel, Status) VALUES
+(1, 11, NULL, 1,    DATE_SUB(@now, INTERVAL 6 MINUTE), 'Online',  'Paid'),
+(2, 12, 6,    NULL, DATE_SUB(@now, INTERVAL 5 MINUTE), 'Counter', 'Paid'),
+(3, 13, 8,    3,    DATE_SUB(@now, INTERVAL 5 MINUTE), 'Counter', 'Paid'),
+(4, 14, NULL, NULL, DATE_SUB(@now, INTERVAL 1 MINUTE), 'Online',  'Holding'),
+(5, 15, NULL, NULL, DATE_SUB(@now, INTERVAL 2 HOUR),   'Online',  'Expired'),
+(6, 16, 7,    2,    DATE_SUB(@now, INTERVAL 4 MINUTE), 'Counter', 'Paid'),
+(7, 12, NULL, 5,    DATE_SUB(@now, INTERVAL 3 MINUTE), 'Online',  'Paid');
 
 INSERT INTO Ticket (BookingID, TicketNo, CinemaID, RoomNumber, SeatRow, SeatNumber, ScreenDate, StartTime, Price) VALUES
 (1, 1, 1, 1, 'A', 1, @d, '10:00:00',  90000),
@@ -175,7 +168,6 @@ INSERT INTO Payment (PaymentID, BookingID, Amount, Method, Partner, Status, Paym
 (6, 6, 144000, 'Cash',    NULL,          'Pending', DATE_SUB(@now, INTERVAL 3 MINUTE), NULL);
 
 UPDATE Payment SET Status = 'Success' WHERE PaymentID IN (2, 3, 4, 6);
-
 UPDATE Ticket SET Status = 'Cancelled' WHERE BookingID = 6 AND TicketNo = 2;
 
 INSERT INTO Ticket (BookingID, TicketNo, CinemaID, RoomNumber, SeatRow, SeatNumber, ScreenDate, StartTime, Price) VALUES
@@ -189,16 +181,16 @@ UPDATE Payment SET Status = 'Success' WHERE PaymentID = 7;
 -- ---------------------------------------------------------------------
 -- Sản phẩm 1-5: món lẻ | 6-10: combo bắp nước
 INSERT INTO Product (ProductID, ProductName, Description, Price, ProductType) VALUES
-(1,  'Bắp rang bơ vừa',   'Bắp rang vị bơ, cỡ M',          55000,  'SingleItem'),
-(2,  'Bắp phô mai lớn',   'Bắp rang vị phô mai, cỡ L',     69000,  'SingleItem'),
-(3,  'Coca-Cola vừa',     'Nước ngọt có ga, cỡ M',         32000,  'SingleItem'),
-(4,  'Trà đào lớn',       'Trà đào, cỡ L',                 39000,  'SingleItem'),
-(5,  'Snack khoai tây',   'Khoai tây lát vị tự nhiên',     25000,  'SingleItem'),
-(6,  'Combo Solo',        '1 bắp vừa + 1 Coca',            87000,  'FoodCombo'),
-(7,  'Combo Đôi',         '1 bắp lớn + 2 Coca',            133000, 'FoodCombo'),
-(8,  'Combo Trà Đào',     '1 bắp vừa + 1 trà đào',         94000,  'FoodCombo'),
-(9,  'Combo Ăn Vặt',      '1 snack + 1 Coca',              57000,  'FoodCombo'),
-(10, 'Combo Gia Đình',    '2 bắp lớn + 4 Coca',            266000, 'FoodCombo');
+(1,  'Bắp rang bơ vừa',        'Bắp rang vị bơ, cỡ M',                        55000,  'SingleItem'),
+(2,  'Bắp phô mai lớn',        'Bắp rang vị phô mai, cỡ L',                   69000,  'SingleItem'),
+(3,  'Coca-Cola vừa',          'Nước ngọt có ga, cỡ M',                       32000,  'SingleItem'),
+(4,  'Trà đào lớn',            'Trà đào, cỡ L',                               39000,  'SingleItem'),
+(5,  'Snack khoai tây',        'Khoai tây lát vị tự nhiên',                   25000,  'SingleItem'),
+(6,  'Combo Đôi 2D Standard',  '2 vé 2D Standard + 1 bắp lớn + 2 Coca',       313000, 'Combo'),
+(7,  'Combo VIP 3D',           '1 vé 3D VIP + 1 bắp lớn + 1 trà đào',         328000, 'Combo'),
+(8,  'Combo Ghế Đôi 3D',       '1 vé 3D Couple + 1 bắp lớn + 2 Coca',         383000, 'Combo'),
+(9,  'Combo VIP 2D',           '1 vé 2D VIP + 1 snack + 1 Coca',              237000, 'Combo'),
+(10, 'Combo Nhóm 4 Người 2D',  '4 vé 2D Standard + 2 bắp lớn + 4 Coca',       626000, 'Combo');
 
 INSERT INTO SingleItem (ProductID, Category, Size, Flavor) VALUES
 (1, 'Popcorn', 'M',  'Bơ'),
@@ -207,23 +199,25 @@ INSERT INTO SingleItem (ProductID, Category, Size, Flavor) VALUES
 (4, 'Drink',   'L',  'Đào'),
 (5, 'Snack',   NULL, 'Tự nhiên');
 
-INSERT INTO FoodCombo (ProductID, StartDate, EndDate, DiscountPrice) VALUES
-(6,  DATE_SUB(CURDATE(), INTERVAL 30 DAY), DATE_ADD(CURDATE(), INTERVAL 60 DAY), 79000),
-(7,  DATE_SUB(CURDATE(), INTERVAL 30 DAY), DATE_ADD(CURDATE(), INTERVAL 60 DAY), 115000),
-(8,  DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 85000),
-(9,  DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 49000),
-(10, DATE_SUB(CURDATE(), INTERVAL 5 DAY),  DATE_ADD(CURDATE(), INTERVAL 90 DAY), 229000);
+INSERT INTO Combo (ProductID, StartDate, EndDate, DiscountPrice, TicketCount, SeatType, Format) VALUES
+(6,  DATE_SUB(CURDATE(), INTERVAL 30 DAY), DATE_ADD(CURDATE(), INTERVAL 60 DAY), 265000, 2, 'Standard', '2D'),
+(7,  DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_ADD(CURDATE(), INTERVAL 45 DAY), 289000, 1, 'VIP',      '3D'),
+(8,  DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 339000, 1, 'Couple',   '3D'),
+(9,  DATE_SUB(CURDATE(), INTERVAL 5 DAY),  DATE_ADD(CURDATE(), INTERVAL 20 DAY), 209000, 1, 'VIP',      '2D'),
+(10, DATE_SUB(CURDATE(), INTERVAL 1 DAY),  DATE_ADD(CURDATE(), INTERVAL 90 DAY), 529000, 4, 'Standard', '2D');
 
-INSERT INTO ComboDetail (FoodComboID, SingleItemID, Quantity) VALUES
-(6, 1, 1), (6, 3, 1),
-(7, 2, 1), (7, 3, 2),
-(8, 1, 1), (8, 4, 1),
-(9, 5, 1), (9, 3, 1),
+INSERT INTO ComboDetail (ComboID, SingleItemID, Quantity) VALUES
+(6,  2, 1), (6,  3, 2),
+(7,  2, 1), (7,  4, 1),
+(8,  2, 1), (8,  3, 2),
+(9,  5, 1), (9,  3, 1),
 (10, 2, 2), (10, 3, 4);
 
--- Booking 8-11 dùng TicketCombo để demo hàm fn_CheckTicketCombo:
---   8: hợp lệ | 9: thiếu vé | 10: sai định dạng | 11: sai loại ghế
--- Dùng suất chiếu riêng vì ghế của các suất ở trên đã được đặt.
+-- Booking 8-11 dùng Combo qua OrderItem để demo hàm fn_CheckCombo:
+--   8: hợp lệ (đặt Combo 6 yêu cầu 2 vé 2D Standard + mua thêm 1 nước lẻ)
+--   9: thiếu vé (đặt Combo 6 yêu cầu 2 vé, mới có 1 vé)
+--   10: sai định dạng (đặt Combo 7 yêu cầu 3D, đặt suất 2D)
+--   11: sai loại ghế (đặt Combo 6 yêu cầu Standard, đặt ghế VIP)
 SET @d2 = DATE_ADD(@d, INTERVAL 1 DAY);
 
 INSERT INTO Screening (CinemaID, RoomNumber, ScreenDate, StartTime, MovieID, Format) VALUES
@@ -232,11 +226,11 @@ INSERT INTO Screening (CinemaID, RoomNumber, ScreenDate, StartTime, MovieID, For
 (1, 2, @d2, '10:00:00', 3, '2D'),
 (3, 1, @d2, '18:30:00', 5, '2D');
 
-INSERT INTO Booking (BookingID, ClientID, StaffID, PromotionID, TicketComboID, BookingTime, Channel, Status) VALUES
-(8,  11, NULL, NULL, 1, DATE_SUB(@now, INTERVAL 3 MINUTE), 'Online',  'Paid'),
-(9,  14, 6,    NULL, 1, DATE_SUB(@now, INTERVAL 2 MINUTE), 'Counter', 'Holding'),
-(10, 15, NULL, NULL, 2, DATE_SUB(@now, INTERVAL 2 MINUTE), 'Online',  'Holding'),
-(11, 16, NULL, NULL, 1, DATE_SUB(@now, INTERVAL 1 MINUTE), 'Online',  'Holding');
+INSERT INTO Booking (BookingID, ClientID, StaffID, PromotionID, BookingTime, Channel, Status) VALUES
+(8,  11, NULL, NULL, DATE_SUB(@now, INTERVAL 3 MINUTE), 'Online',  'Paid'),
+(9,  14, 6,    NULL, DATE_SUB(@now, INTERVAL 2 MINUTE), 'Counter', 'Holding'),
+(10, 15, NULL, NULL, DATE_SUB(@now, INTERVAL 2 MINUTE), 'Online',  'Holding'),
+(11, 16, NULL, NULL, DATE_SUB(@now, INTERVAL 1 MINUTE), 'Online',  'Holding');
 
 INSERT INTO Ticket (BookingID, TicketNo, CinemaID, RoomNumber, SeatRow, SeatNumber, ScreenDate, StartTime, Price) VALUES
 (8,  1, 1, 1, 'A', 1, @d2, '10:00:00',  90000),
@@ -246,14 +240,12 @@ INSERT INTO Ticket (BookingID, TicketNo, CinemaID, RoomNumber, SeatRow, SeatNumb
 (11, 1, 1, 2, 'A', 1, @d2, '10:00:00', 180000);
 
 INSERT INTO OrderItem (BookingID, ProductID, Quantity, UnitPrice) VALUES
-(8,  7, 1, 115000),
-(8,  5, 2, 25000),
-(8,  4, 1, 39000),
-(9,  6, 1, 79000),
-(10, 8, 1, 85000),
-(11, 3, 2, 32000);
+(8,  6, 1, 265000), -- Combo Đôi 2D Standard
+(8,  4, 1, 39000),  -- Thêm 1 Trà đào lẻ phát sinh -> Tổng tiền Booking 8 = 265,000 + 39,000 = 304,000
+(9,  6, 1, 265000), -- Combo Đôi 2D Standard (nhưng mới có 1 vé)
+(10, 7, 1, 289000), -- Combo VIP 3D (nhưng đặt suất 2D)
+(11, 6, 1, 265000); -- Combo Đôi 2D Standard (nhưng đặt ghế VIP)
 
--- Thanh toán booking 8: lấy đúng TotalAmount do trigger tính
 INSERT INTO Payment (PaymentID, BookingID, Amount, Method, Partner, Status, PaymentTime, TransactionRef)
 SELECT 8, BookingID, TotalAmount, 'EWallet', 'MoMo', 'Pending', @now, 'MOMO-240008'
 FROM Booking WHERE BookingID = 8;
