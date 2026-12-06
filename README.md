@@ -21,12 +21,13 @@ cinemaDB/
         ├── App.tsx          Thanh menu, chuyển trang
         ├── api.ts           Hàm gọi backend + kiểu dữ liệu
         ├── index.css        Tailwind
+        ├── ui.tsx           Thành phần giao diện dùng chung
         └── pages/
-            ├── Overview.tsx     Tổng quan: số dòng mỗi bảng, trigger, thủ tục, hàm
-            ├── DataBrowser.tsx  Xem dữ liệu + cấu trúc của mọi bảng (chỉ đọc)
-            ├── StaffList.tsx    Danh sách nhân viên       (3.2)
-            ├── StaffForm.tsx    Thêm / sửa / xóa           (3.1)
-            └── Reports.tsx      Gọi thủ tục / hàm khác     (3.3)
+            ├── StaffList.tsx         Vinh: danh sách nhân viên, gọi ListStaff     (3.2)
+            ├── StaffForm.tsx         Vinh: thêm / sửa / xóa nhân viên             (3.1)
+            ├── CaScreenings.tsx      Ca: tỷ lệ lấp đầy phòng (F1) + lịch chiếu    (3.3)
+            ├── HoangBookings.tsx     Hoàng: TotalAmount → EarnedPoints → RewardPoints (2.2.2)
+            └── TaiReviewsCombos.tsx  Tài: thống kê review (P2) + kiểm tra combo (F2) (3.3)
 ```
 
 ## Cài đặt và chạy
@@ -55,15 +56,12 @@ npm run dev                 # mở http://localhost:5173
 
 | Thành viên | Bảng + ràng buộc | Phần 2 | Phần 3 |
 |---|---|---|---|
-| Vinh (M1) | Users, Client, Staff, Cinema | 2.1 Insert/Update/DeleteStaff, 2.3 P1 sp_ListStaff | Khung app, 3.1 |
+| Vinh (M1) | Users, Client, Staff, Cinema | 2.1 Insert/Update/DeleteStaff, 2.3 P1 ListStaff | Khung app, 3.1 |
 | Ca (M2) | Movie, Genre, Actor, ScreeningRoom, Seat, Screening… | 2.2.1 trigger suất chiếu, 2.4 F1 | 3.2 |
 | Hoàng (M3) | Booking, Ticket, Payment, Promotion | 2.2.2 trigger TotalAmount → EarnedPoints → RewardPoints | Demo, ghép SQL, kiểm thử |
 | Tài (M4) | Product, Combo, TicketCombo, OrderItem, Review… | 2.3 P2, 2.4 F2 | 3.3 |
 
-Việc còn lại được đánh dấu `TODO(Tên)` trong code — tìm `TODO(` để thấy phần của mình.
-
 ## Quy ước
-
 - Mỗi người làm trên nhánh riêng, xong mở Pull Request vào `main`.
 - Ràng buộc viết được bằng CHECK/FK/UNIQUE thì để ở `01_schema.sql`, không dùng trigger.
 - Báo lỗi trong SQL: `SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '<thông báo cụ thể>'`.

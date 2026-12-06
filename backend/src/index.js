@@ -11,7 +11,7 @@ app.use('/api/staff', require('./routes/staff'));
 app.use('/api/reports', require('./routes/reports'));
 app.use('/api', require('./routes/lookups'));
 
-// Kiểm tra kết nối DB: http://localhost:5000/api/health
+// DB connection check: http://localhost:5000/api/health
 app.get('/api/health', async (req, res) => {
   try {
     const [rows] = await pool.query('SELECT DATABASE() AS db, VERSION() AS version');
@@ -22,4 +22,4 @@ app.get('/api/health', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Backend chạy tại http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`Backend running at http://localhost:${PORT}`));
