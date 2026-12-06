@@ -1,4 +1,4 @@
-// Dữ liệu cho combobox (chỉ đọc)
+// Dropdown data (read-only)
 const router = require('express').Router();
 const { pool } = require('../db');
 const { sendDbError } = require('../errors');
@@ -10,7 +10,7 @@ router.get('/cinemas', async (req, res) => {
   } catch (err) { sendDbError(res, err); }
 });
 
-// Manager đang Active của một rạp -> chọn người quản lý cho Cashier
+// Active managers of a cinema -> pick a supervisor for a Cashier
 router.get('/managers', async (req, res) => {
   try {
     const [rows] = await pool.query(

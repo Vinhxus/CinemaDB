@@ -1,5 +1,5 @@
-// Mục 3.1: Thêm / sửa / xóa nhân viên
-// Mọi thao tác gọi backend -> sp_InsertStaff / sp_UpdateStaff / sp_DeleteStaff (mục 2.1)
+// Section 3.1: add / edit / delete staff
+// Every action calls the backend -> InsertStaff / UpdateStaff / DeleteStaff (section 2.1)
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { request } from '../api.ts'
@@ -35,19 +35,19 @@ function ageAt(birth: string, at: string) {
   return age
 }
 
-// Kiểm tra ở giao diện (procedure vẫn kiểm tra lại toàn bộ)
+// Client-side validation (the procedure re-validates everything)
 function validate(f: Form, isEdit: boolean) {
   const e: Partial<Record<keyof Form, string>> = {}
-  if (!f.name.trim()) e.name = 'Vui lòng nhập họ tên'
-  if (!f.birthDate) e.birthDate = 'Vui lòng chọn ngày sinh'
-  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(f.email)) e.email = 'Email không đúng định dạng (vd: ten@gmail.com)'
-  if (!/^0\d{9}$/.test(f.phone)) e.phone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0'
-  if (!isEdit && f.password.length < 6) e.password = 'Mật khẩu ít nhất 6 ký tự'
-  if (!f.startDate) e.startDate = 'Vui lòng chọn ngày bắt đầu'
-  else if (f.birthDate && ageAt(f.birthDate, f.startDate) < 18) e.startDate = 'Nhân viên phải đủ 18 tuổi tính đến ngày bắt đầu'
-  if (!(Number(f.salary) > 0)) e.salary = 'Lương phải là số lớn hơn 0'
-  if (!f.cinemaId) e.cinemaId = 'Vui lòng chọn rạp'
-  if (f.position === 'Cashier' && !f.supervisorId) e.supervisorId = 'Cashier phải có người quản lý'
+  if (!f.name.trim()) e.name = 'Please enter the full name'
+  if (!f.birthDate) e.birthDate = 'Please select the date of birth'
+  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(f.email)) e.email = 'Invalid email format (e.g. name@gmail.com)'
+  if (!/^0\d{9}$/.test(f.phone)) e.phone = 'Phone number must have 10 digits and start with 0'
+  if (!isEdit && f.password.length < 6) e.password = 'Password must be at least 6 characters'
+  if (!f.startDate) e.startDate = 'Please select the start date'
+  else if (f.birthDate && ageAt(f.birthDate, f.startDate) < 18) e.startDate = 'Staff member must be at least 18 years old on the start date'
+  if (!(Number(f.salary) > 0)) e.salary = 'Salary must be a number greater than 0'
+  if (!f.cinemaId) e.cinemaId = 'Please select a cinema'
+  if (f.position === 'Cashier' && !f.supervisorId) e.supervisorId = 'A Cashier must have a supervisor'
   return e
 }
 
@@ -63,7 +63,7 @@ export default function StaffForm({ editId, goTo }: Props) {
   const [managers, setManagers] = useState<Manager[]>([])
   const [saving, setSaving] = useState(false)
 
-  // Tải danh sách rạp, và dữ liệu nhân viên nếu đang sửa
+  // Load the cinema list, and the staff data when editing
   useEffect(() => {
     request<Cinema[]>('/cinemas').then(setCinemas).catch((e) => setServerError(e.message))
     if (isEdit) {
@@ -77,7 +77,7 @@ export default function StaffForm({ editId, goTo }: Props) {
     }
   }, [editId, isEdit])
 
-  // Danh sách Manager đang Active của rạp đã chọn
+  // Active managers of the selected cinema
   useEffect(() => {
     if (!form.cinemaId || form.position !== 'Cashier') { setManagers([]); return }
     request<Manager[]>(`/managers?cinemaId=${form.cinemaId}`)
@@ -115,7 +115,7 @@ export default function StaffForm({ editId, goTo }: Props) {
         setSuccess(r.message)
       } else {
         const r = await request<{ message: string; userId: number }>('/staff', { method: 'POST', body })
-        setSuccess(`${r.message} (mã ${r.userId})`)
+        setSuccess(`${r.message} (ID ${r.userId})`)
         setForm(EMPTY)
       }
     } catch (err) {
@@ -126,17 +126,17 @@ export default function StaffForm({ editId, goTo }: Props) {
   }
 
   async function handleDelete() {
-    if (!confirm(`Xóa vĩnh viễn nhân viên "${form.name}"?\nChỉ xóa được nhân viên đã nghỉ việc và chưa có giao dịch.`)) return
+    if (!confirm(`Permanently delete staff member "${form.name}"?\nOnly resigned staff with no transactions can be deleted.`)) return
     setServerError(''); setSuccess('')
     try {
       await request(`/staff/${editId}`, { method: 'DELETE' })
-      goTo({ name: 'list', flash: `Đã xóa nhân viên ${form.name}` })
+      goTo({ name: 'list', flash: `Deleted staff member ${form.name}` })
     } catch (err) {
       setServerError((err as Error).message)
     }
   }
 
-  // Một ô nhập có nhãn + thông báo lỗi
+  // One input with a label + error message
   const field = (label: string, name: keyof Form, input: ReactNode) => (
     <label className="flex flex-col gap-1">
       <span className="text-sm font-semibold">{label}</span>
@@ -149,60 +149,60 @@ export default function StaffForm({ editId, goTo }: Props) {
   return (
     <div className="rounded-xl bg-white p-6 shadow-sm">
       <div className="mb-5 flex items-center justify-between">
-        <h2 className="text-xl font-bold">{isEdit ? `Sửa nhân viên #${editId}` : 'Thêm nhân viên'}</h2>
-        <button className="btn border-transparent" onClick={() => goTo({ name: 'list' })}>← Về danh sách</button>
+        <h2 className="text-xl font-bold">{isEdit ? `Edit staff #${editId}` : 'Add staff'}</h2>
+        <button className="btn border-transparent" onClick={() => goTo({ name: 'list' })}>← Back to list</button>
       </div>
 
       {serverError && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-red-800">{serverError}</div>}
       {success && <div className="mb-4 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-green-800">{success}</div>}
 
       <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {field('Họ tên *', 'name',
-          <input className={inputClass('name')} value={form.name} onChange={(e) => change('name', e.target.value)} placeholder="Nguyễn Văn A" />)}
-        {field('Ngày sinh *', 'birthDate',
+        {field('Full name *', 'name',
+          <input className={inputClass('name')} value={form.name} onChange={(e) => change('name', e.target.value)} placeholder="Nguyen Van A" />)}
+        {field('Date of birth *', 'birthDate',
           <input type="date" className={inputClass('birthDate')} value={form.birthDate} onChange={(e) => change('birthDate', e.target.value)} />)}
         {field('Email *', 'email',
           <input className={inputClass('email')} value={form.email} onChange={(e) => change('email', e.target.value)} placeholder="ten@cinema.vn" />)}
-        {field('Số điện thoại *', 'phone',
+        {field('Phone number *', 'phone',
           <input className={inputClass('phone')} value={form.phone} maxLength={10} onChange={(e) => change('phone', e.target.value)} placeholder="0901234567" />)}
-        {!isEdit && field('Mật khẩu *', 'password',
+        {!isEdit && field('Password *', 'password',
           <input type="password" className={inputClass('password')} value={form.password} onChange={(e) => change('password', e.target.value)} />)}
-        {field('Ngày bắt đầu làm việc *', 'startDate',
+        {field('Start date *', 'startDate',
           <input type="date" className={inputClass('startDate')} value={form.startDate} onChange={(e) => change('startDate', e.target.value)} />)}
-        {field('Lương (VNĐ) *', 'salary',
+        {field('Salary (VND) *', 'salary',
           <input type="number" min={1} step={100000} className={inputClass('salary')} value={form.salary} onChange={(e) => change('salary', e.target.value)} />)}
-        {field('Chức vụ *', 'position',
+        {field('Position *', 'position',
           <select className="input" value={form.position} onChange={(e) => change('position', e.target.value)}>
             <option value="Cashier">Cashier</option>
             <option value="Manager">Manager</option>
           </select>)}
-        {isEdit && field('Trạng thái *', 'status',
+        {isEdit && field('Status *', 'status',
           <select className="input" value={form.status} onChange={(e) => change('status', e.target.value)}>
             <option value="Active">Active</option>
             <option value="Suspended">Suspended</option>
             <option value="Resigned">Resigned</option>
           </select>)}
-        {field('Rạp *', 'cinemaId',
+        {field('Cinema *', 'cinemaId',
           <select className={inputClass('cinemaId')} value={form.cinemaId} onChange={(e) => change('cinemaId', e.target.value)}>
-            <option value="">-- Chọn rạp --</option>
+            <option value="">-- Select cinema --</option>
             {cinemas.map((c) => <option key={c.CinemaID} value={c.CinemaID}>{c.CinemaName}</option>)}
           </select>)}
-        {form.position === 'Cashier' && field('Người quản lý *', 'supervisorId',
+        {form.position === 'Cashier' && field('Supervisor *', 'supervisorId',
           <select className={inputClass('supervisorId')} value={form.supervisorId} disabled={!form.cinemaId}
                   onChange={(e) => change('supervisorId', e.target.value)}>
-            <option value="">{form.cinemaId ? '-- Chọn manager --' : 'Chọn rạp trước'}</option>
+            <option value="">{form.cinemaId ? '-- Select manager --' : 'Select a cinema first'}</option>
             {managers.map((m) => (
               <option key={m.UserID} value={m.UserID}>
-                {m.Name} (lương {Number(m.Salary).toLocaleString('vi-VN')} đ)
+                {m.Name} (salary {Number(m.Salary).toLocaleString('en-US')} VND)
               </option>
             ))}
           </select>)}
 
         <div className="flex gap-3 md:col-span-2">
           <button className="btn-primary" disabled={saving}>
-            {saving ? 'Đang lưu...' : isEdit ? 'Lưu thay đổi' : 'Thêm nhân viên'}
+            {saving ? 'Saving...' : isEdit ? 'Save changes' : 'Add staff'}
           </button>
-          {isEdit && <button type="button" className="btn-danger" onClick={handleDelete}>Xóa nhân viên</button>}
+          {isEdit && <button type="button" className="btn-danger" onClick={handleDelete}>Delete staff</button>}
         </div>
       </form>
     </div>

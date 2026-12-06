@@ -1,49 +1,60 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import Overview from './pages/Overview.tsx'
-import DataBrowser from './pages/DataBrowser.tsx'
 import StaffList from './pages/StaffList.tsx'
 import StaffForm from './pages/StaffForm.tsx'
-import Reports from './pages/Reports.tsx'
+import CaScreenings from './pages/CaScreenings.tsx'
+import HoangBookings from './pages/HoangBookings.tsx'
+import TaiReviewsCombos from './pages/TaiReviewsCombos.tsx'
 
-// Không dùng router cho đơn giản: lưu trang hiện tại trong state
+// No router for simplicity: the current page is kept in state
 export type Page =
-  | { name: 'overview' }
-  | { name: 'browser'; table?: string; filter?: { column: string; value: string } }
   | { name: 'list'; flash?: string }
   | { name: 'form'; editId?: number }
-  | { name: 'reports' }
+  | { name: 'ca' }
+  | { name: 'hoang' }
+  | { name: 'tai' }
 
 type NavItem = { label: string; hint: string; target: Page; active: (p: Page) => boolean }
 
+// One section per member
 const NAV: { section: string; items: NavItem[] }[] = [
   {
-    section: 'Database',
+    section: 'Vinh · Staff',
     items: [
-      { label: 'Tổng quan', hint: 'Bảng, trigger, thủ tục, hàm', target: { name: 'overview' }, active: (p) => p.name === 'overview' },
-      { label: 'Duyệt dữ liệu', hint: '1.1 · 1.2 — mọi bảng', target: { name: 'browser' }, active: (p) => p.name === 'browser' },
+      { label: 'Staff list', hint: '3.2 · ListStaff (2.3 P1)', target: { name: 'list' }, active: (p) => p.name === 'list' || (p.name === 'form' && p.editId !== undefined) },
+      { label: 'Add staff', hint: '3.1 · InsertStaff (2.1)', target: { name: 'form' }, active: (p) => p.name === 'form' && p.editId === undefined },
     ],
   },
   {
-    section: 'Ứng dụng (phần 3)',
+    section: 'Ca · Screenings',
     items: [
-      { label: 'Danh sách nhân viên', hint: '3.2 · gọi sp_ListStaff', target: { name: 'list' }, active: (p) => p.name === 'list' || (p.name === 'form' && p.editId !== undefined) },
-      { label: 'Thêm nhân viên', hint: '3.1 · gọi sp_InsertStaff', target: { name: 'form' }, active: (p) => p.name === 'form' && p.editId === undefined },
-      { label: 'Thủ tục và hàm', hint: '3.3 · P2, F1, F2', target: { name: 'reports' }, active: (p) => p.name === 'reports' },
+      { label: 'Room occupancy', hint: '3.3 · RoomOccupancyRate (2.4 F1)', target: { name: 'ca' }, active: (p) => p.name === 'ca' },
+    ],
+  },
+  {
+    section: 'Hoang · Bookings',
+    items: [
+      { label: 'Totals and points', hint: 'Derived attributes (2.2.2)', target: { name: 'hoang' }, active: (p) => p.name === 'hoang' },
+    ],
+  },
+  {
+    section: 'Tai · Reviews & combos',
+    items: [
+      { label: 'Reviews and combos', hint: '3.3 · ReviewStatsByMovie (P2), CheckCombo (F2)', target: { name: 'tai' }, active: (p) => p.name === 'tai' },
     ],
   },
 ]
 
 export default function App() {
-  const [page, setPage] = useState<Page>({ name: 'overview' })
+  const [page, setPage] = useState<Page>({ name: 'list' })
 
   let content: ReactNode = null
-  if (page.name === 'overview') content = <Overview goTo={setPage} />
-  if (page.name === 'browser') content = <DataBrowser key={`${page.table}-${page.filter?.column}-${page.filter?.value}`} initialTable={page.table} initialFilter={page.filter} goTo={setPage} />
   if (page.name === 'list') content = <StaffList flash={page.flash} goTo={setPage} />
-  // key để form reset khi chuyển giữa Thêm và Sửa
+  // key resets the form when switching between Add and Edit
   if (page.name === 'form') content = <StaffForm key={page.editId ?? 'new'} editId={page.editId} goTo={setPage} />
-  if (page.name === 'reports') content = <Reports />
+  if (page.name === 'ca') content = <CaScreenings />
+  if (page.name === 'hoang') content = <HoangBookings />
+  if (page.name === 'tai') content = <TaiReviewsCombos />
 
   return (
     <div className="flex min-h-screen text-slate-800">
@@ -53,7 +64,7 @@ export default function App() {
             <span className="grid h-8 w-8 place-items-center rounded-md bg-red-600 text-sm">CD</span>
             Cinema Admin
           </div>
-          <p className="mt-1 text-xs text-slate-400">CC06 · Nhóm 4 · MySQL cinema</p>
+          <p className="mt-1 text-xs text-slate-400">CC06 · Group 4 · MySQL cinema</p>
         </div>
         <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
           {NAV.map((group) => (
@@ -74,7 +85,7 @@ export default function App() {
             </div>
           ))}
         </nav>
-        <p className="border-t border-white/10 px-5 py-3 text-xs text-slate-500">Thêm/sửa/xóa đều gọi thủ tục 2.1</p>
+        <p className="border-t border-white/10 px-5 py-3 text-xs text-slate-500">Insert/update/delete call the 2.1 procedures</p>
       </aside>
 
       <main className="min-w-0 flex-1 p-6">

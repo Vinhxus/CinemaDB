@@ -1,4 +1,4 @@
-// Kết nối MySQL + hàm tiện ích gọi stored procedure
+// MySQL connection + helper to call stored procedures
 const mysql = require('mysql2/promise')
 require('dotenv').config()
 
@@ -8,33 +8,33 @@ const pool = mysql.createPool({
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASS || '',
   database: process.env.DB_NAME || 'cinema',
-  dateStrings: true, // DATE trả về dạng 'YYYY-MM-DD', tránh lệch múi giờ
+  dateStrings: true, // return DATE as 'YYYY-MM-DD' to avoid timezone shifts
   charset: 'utf8mb4',
 })
 
-// callProc('sp_ListStaff', [a, b, c]) -> các dòng của kết quả đầu tiên
+// callProc('ListStaff', [a, b, c]) -> rows of the first result set
 async function callProc(name, params = []) {
   const placeholders = params.map(() => '?').join(',')
   const [results] = await pool.query(`CALL ${name}(${placeholders})`, params)
   return Array.isArray(results[0]) ? results[0] : []
 }
 
-// Trả lỗi về cho frontend. Lỗi từ SIGNAL SQLSTATE '45000' -> gửi nguyên thông báo
+// Send errors to the frontend. Errors from SIGNAL SQLSTATE '45000' -> forward the message as is
 function sendError(res, err) {
   console.error(err.code, err.sqlMessage || err.message)
   if (err.sqlState === '45000') return res.status(400).json({ error: err.sqlMessage })
   const messages = {
-    ER_DUP_ENTRY: 'Dữ liệu bị trùng với một bản ghi đã có',
-    ER_CHECK_CONSTRAINT_VIOLATED: 'Dữ liệu vi phạm ràng buộc: ' + err.sqlMessage,
-    ER_ROW_IS_REFERENCED_2: 'Không thể xóa vì dữ liệu đang được bản ghi khác tham chiếu',
-    ER_NO_REFERENCED_ROW_2: 'Dữ liệu tham chiếu tới bản ghi không tồn tại',
-    ER_SP_DOES_NOT_EXIST: 'Thủ tục/hàm chưa được tạo trong database: ' + err.sqlMessage,
-    ECONNREFUSED: 'Không kết nối được MySQL. Kiểm tra MySQL đã chạy chưa',
-    ER_ACCESS_DENIED_ERROR: 'Sai tài khoản/mật khẩu MySQL. Kiểm tra file backend/.env',
-    ER_BAD_DB_ERROR: 'Chưa có database cinema. Hãy chạy các file SQL trước',
+    ER_DUP_ENTRY: 'The data duplicates an existing record',
+    ER_CHECK_CONSTRAINT_VIOLATED: 'The data violates a constraint: ' + err.sqlMessage,
+    ER_ROW_IS_REFERENCED_2: 'Cannot delete because the data is referenced by another record',
+    ER_NO_REFERENCED_ROW_2: 'The data references a record that does not exist',
+    ER_SP_DOES_NOT_EXIST: 'Procedure/function has not been created in the database: ' + err.sqlMessage,
+    ECONNREFUSED: 'Cannot connect to MySQL. Check that MySQL is running',
+    ER_ACCESS_DENIED_ERROR: 'Wrong MySQL username/password. Check backend/.env',
+    ER_BAD_DB_ERROR: 'Database cinema does not exist. Run the SQL files first',
   }
   if (messages[err.code]) return res.status(400).json({ error: messages[err.code] })
-  res.status(500).json({ error: 'Lỗi máy chủ: ' + (err.sqlMessage || err.message) })
+  res.status(500).json({ error: 'Server error: ' + (err.sqlMessage || err.message) })
 }
 
 module.exports = { pool, callProc, sendError }

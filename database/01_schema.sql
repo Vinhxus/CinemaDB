@@ -1,30 +1,8 @@
--- =====================================================================
--- 01_schema.sql  —  Cinema Ticketing System (CC06 - Group 4)
--- DBMS: MySQL 8.0.16+  (cần bản có hỗ trợ CHECK)
--- Chạy file này ĐẦU TIÊN. File sẽ xóa và tạo lại database cinema.
---
--- Đã áp dụng các sửa đổi so với Ass1 theo góp ý của thầy:
---   * Mọi quan hệ tham gia toàn phần -> cột NOT NULL
---   * Email, Phone là khóa dự tuyển (UNIQUE NOT NULL)
---   * Khóa riêng phần của Seat là cặp (SeatRow, SeatNumber)
---   * Staff.SupervisorID chỉ NULL khi Position = 'Manager' (CHECK)
---   * Thêm bảng TicketCombo đầy đủ; Product chỉ có 2 lớp con
---   * Review có BookingID NOT NULL; bỏ AverageScore khỏi MovieReview
---   * NGOẠI LỆ so với Ass1: Booking.TotalAmount và Booking.EarnedPoints
---     được LƯU thành cột thật để trigger 2.2.2 tính toán.
---
--- Quy ước: ràng buộc nào viết được bằng PK/FK/UNIQUE/CHECK thì viết ở đây,
--- KHÔNG dùng trigger. Ràng buộc liên bảng nằm ở 02_triggers.sql.
--- Bảng người dùng đặt tên là Users (vì USER là từ khóa của MySQL).
--- =====================================================================
-
 DROP DATABASE IF EXISTS cinema;
 CREATE DATABASE cinema CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE cinema;
 
--- ---------------------------------------------------------------------
 -- MODULE 1: USER  (Vinh)
--- ---------------------------------------------------------------------
 CREATE TABLE Cinema (
     CinemaID    INT AUTO_INCREMENT PRIMARY KEY,
     CinemaName  VARCHAR(100) NOT NULL UNIQUE,
@@ -37,10 +15,10 @@ CREATE TABLE Users (
     BirthDate       DATE         NOT NULL,
     Email           VARCHAR(100) NOT NULL,
     Phone           VARCHAR(15)  NOT NULL,
-    HashedPassword  CHAR(64)     NOT NULL,          -- SHA-256 hex, không lưu mật khẩu gốc
+    HashedPassword  CHAR(64)     NOT NULL,          -- SHA-256 hex, the raw password is never stored
     UserType        VARCHAR(10)  NOT NULL,
-    CONSTRAINT uq_users_email UNIQUE (Email),       -- RB4: khóa dự tuyển
-    CONSTRAINT uq_users_phone UNIQUE (Phone),       -- RB4: khóa dự tuyển
+    CONSTRAINT uq_users_email UNIQUE (Email),       -- RB4: candidate key
+    CONSTRAINT uq_users_phone UNIQUE (Phone),       -- RB4: candidate key
     CONSTRAINT chk_users_type  CHECK (UserType IN ('Client','Staff')),
     CONSTRAINT chk_users_email CHECK (Email REGEXP '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$'),
     CONSTRAINT chk_users_phone CHECK (Phone REGEXP '^0[0-9]{9}$')
@@ -50,7 +28,7 @@ CREATE TABLE Client (
     UserID        INT PRIMARY KEY,
     Address       VARCHAR(255),
     RewardPoints  INT NOT NULL DEFAULT 0,
-    -- MembershipTier là thuộc tính dẫn xuất từ RewardPoints, không lưu
+    -- MembershipTier is derived from RewardPoints, not stored
     CONSTRAINT fk_client_user FOREIGN KEY (UserID) REFERENCES Users(UserID),
     CONSTRAINT chk_client_points CHECK (RewardPoints >= 0)
 );
@@ -61,24 +39,21 @@ CREATE TABLE Staff (
     Salary        DECIMAL(12,0) NOT NULL,
     Status        VARCHAR(10)   NOT NULL DEFAULT 'Active',
     Position      VARCHAR(10)   NOT NULL,
-    CinemaID      INT           NOT NULL,           -- Work_at: tham gia toàn phần
-    SupervisorID  INT           NULL,               -- Manage (đệ quy)
+    CinemaID      INT           NOT NULL,        
+    SupervisorID  INT           NULL,              
     CONSTRAINT fk_staff_user       FOREIGN KEY (UserID)       REFERENCES Users(UserID),
     CONSTRAINT fk_staff_cinema     FOREIGN KEY (CinemaID)     REFERENCES Cinema(CinemaID),
     CONSTRAINT fk_staff_supervisor FOREIGN KEY (SupervisorID) REFERENCES Staff(UserID),
     CONSTRAINT chk_staff_salary   CHECK (Salary > 0),
     CONSTRAINT chk_staff_status   CHECK (Status IN ('Active','Suspended','Resigned')),
     CONSTRAINT chk_staff_position CHECK (Position IN ('Cashier','Manager')),
-    -- RB1: Manager không có người quản lý, Cashier bắt buộc có
     CONSTRAINT chk_staff_supervisor CHECK (
         (Position = 'Manager' AND SupervisorID IS NULL) OR
         (Position = 'Cashier' AND SupervisorID IS NOT NULL)),
     CONSTRAINT chk_staff_not_self CHECK (SupervisorID IS NULL OR SupervisorID <> UserID)
 );
 
--- ---------------------------------------------------------------------
 -- MODULE 2: CINEMA AND MOVIE  (Ca)
--- ---------------------------------------------------------------------
 CREATE TABLE ScreeningRoom (
     CinemaID    INT          NOT NULL,
     RoomNumber  INT          NOT NULL,
@@ -165,10 +140,7 @@ CREATE TABLE Screening (
     CONSTRAINT chk_screening_format CHECK (Format IN ('2D','3D'))
 );
 
-
--- ---------------------------------------------------------------------
--- MODULE 3: BOOKING AND PAYMENT  (Hoàng)
--- ---------------------------------------------------------------------
+-- MODULE 3: BOOKING AND PAYMENT  (Hoang)
 CREATE TABLE Promotion (
     PromotionID    INT AUTO_INCREMENT PRIMARY KEY,
     PromoCode      VARCHAR(20)   NOT NULL UNIQUE,
@@ -206,10 +178,10 @@ CREATE TABLE Booking (
 );
 
 CREATE TABLE Ticket (
-    BookingID       INT           NOT NULL,         -- Include: quan hệ xác định
+    BookingID       INT           NOT NULL,        
     TicketNo        INT           NOT NULL,
-    CinemaID        INT           NOT NULL,         -- dùng chung cho khóa Seat và khóa Screening
-    RoomNumber      INT           NOT NULL,         --   => tự đảm bảo RB2 (ghế thuộc đúng phòng của suất chiếu)
+    CinemaID        INT           NOT NULL,   
+    RoomNumber      INT           NOT NULL,        
     SeatRow         CHAR(1)       NOT NULL,
     SeatNumber      INT           NOT NULL,
     ScreenDate      DATE          NOT NULL,
@@ -217,7 +189,7 @@ CREATE TABLE Ticket (
     Price           DECIMAL(12,0) NOT NULL,
     Status          VARCHAR(12)   NOT NULL DEFAULT 'Valid',
     CheckInTime     DATETIME      NULL,
-    CheckInStaffID  INT           NULL,             -- Check
+    CheckInStaffID  INT           NULL,      
     PRIMARY KEY (BookingID, TicketNo),
     CONSTRAINT fk_ticket_booking   FOREIGN KEY (BookingID) REFERENCES Booking(BookingID),
     CONSTRAINT fk_ticket_seat      FOREIGN KEY (CinemaID, RoomNumber, SeatRow, SeatNumber)
@@ -226,7 +198,7 @@ CREATE TABLE Ticket (
                                    REFERENCES Screening(CinemaID, RoomNumber, ScreenDate, StartTime),
     CONSTRAINT fk_ticket_checker   FOREIGN KEY (CheckInStaffID) REFERENCES Staff(UserID),
     CONSTRAINT chk_ticket_no      CHECK (TicketNo > 0),
-    CONSTRAINT chk_ticket_price   CHECK (Price >= 0),                                         -- RB7
+    CONSTRAINT chk_ticket_price   CHECK (Price >= 0),                              
     CONSTRAINT chk_ticket_status  CHECK (Status IN ('Valid','CheckedIn','Exchanged','Cancelled')),
     CONSTRAINT chk_ticket_checkin CHECK ((Status = 'CheckedIn' AND CheckInTime IS NOT NULL) OR   -- RB7
                                          (Status <> 'CheckedIn' AND CheckInTime IS NULL))
@@ -249,9 +221,7 @@ CREATE TABLE Payment (
                                          (Method <> 'Cash' AND Partner IS NOT NULL))
 );
 
--- ---------------------------------------------------------------------
--- MODULE 4: COMBO AND FEEDBACK  (Tài)
--- ---------------------------------------------------------------------
+-- MODULE 4: COMBO AND FEEDBACK  (Tai)
 CREATE TABLE Product (
     ProductID    INT AUTO_INCREMENT PRIMARY KEY,
     ProductName  VARCHAR(100)  NOT NULL,
@@ -278,7 +248,7 @@ CREATE TABLE Combo (
     StartDate      DATE          NOT NULL,
     EndDate        DATE          NOT NULL,
     DiscountPrice  DECIMAL(12,0) NOT NULL,
-    TicketCount    INT           NOT NULL, -- Bắt buộc kèm vé
+    TicketCount    INT           NOT NULL, -- Tickets are required
     SeatType       VARCHAR(10)   NOT NULL,
     Format         VARCHAR(5)    NOT NULL,
     CONSTRAINT fk_combo_product    FOREIGN KEY (ProductID) REFERENCES Product(ProductID),
@@ -303,7 +273,7 @@ CREATE TABLE OrderItem (
     BookingID  INT           NOT NULL,
     ProductID  INT           NOT NULL,
     Quantity   INT           NOT NULL,
-    UnitPrice  DECIMAL(12,0) NOT NULL,              -- giá tại thời điểm mua
+    UnitPrice  DECIMAL(12,0) NOT NULL,     
     PRIMARY KEY (BookingID, ProductID),
     CONSTRAINT fk_oi_booking FOREIGN KEY (BookingID) REFERENCES Booking(BookingID),
     CONSTRAINT fk_oi_product FOREIGN KEY (ProductID) REFERENCES Product(ProductID),
@@ -313,8 +283,8 @@ CREATE TABLE OrderItem (
 
 CREATE TABLE Review (
     ReviewID    INT AUTO_INCREMENT PRIMARY KEY,
-    ClientID    INT         NOT NULL,               -- Write
-    BookingID   INT         NOT NULL,               -- Based_on (bằng chứng đã mua)
+    ClientID    INT         NOT NULL,        
+    BookingID   INT         NOT NULL,      
     Comment     TEXT,
     CreatedAt   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ReviewType  VARCHAR(10) NOT NULL,
@@ -325,22 +295,22 @@ CREATE TABLE Review (
 
 CREATE TABLE MovieReview (
     ReviewID   INT PRIMARY KEY,
-    MovieID    INT NOT NULL,                        -- About
+    MovieID    INT NOT NULL,                   
     Score      INT NOT NULL,
     LikeCount  INT NOT NULL DEFAULT 0,
     CONSTRAINT fk_mr_review FOREIGN KEY (ReviewID) REFERENCES Review(ReviewID),
     CONSTRAINT fk_mr_movie  FOREIGN KEY (MovieID)  REFERENCES Movie(MovieID),
-    CONSTRAINT chk_mr_score CHECK (Score BETWEEN 1 AND 5),                             -- RB8
-    CONSTRAINT chk_mr_like  CHECK (LikeCount >= 0)                                     -- RB8
+    CONSTRAINT chk_mr_score CHECK (Score BETWEEN 1 AND 5),                          
+    CONSTRAINT chk_mr_like  CHECK (LikeCount >= 0)                                   
 );
 
 CREATE TABLE ServiceReview (
     ReviewID  INT PRIMARY KEY,
-    CinemaID  INT         NOT NULL,                 -- Rate
+    CinemaID  INT         NOT NULL,         
     Score     INT         NOT NULL,
     Status    VARCHAR(10) NOT NULL DEFAULT 'Pending',
     CONSTRAINT fk_sr_review FOREIGN KEY (ReviewID) REFERENCES Review(ReviewID),
     CONSTRAINT fk_sr_cinema FOREIGN KEY (CinemaID) REFERENCES Cinema(CinemaID),
-    CONSTRAINT chk_sr_score  CHECK (Score BETWEEN 1 AND 5),                            -- RB8
+    CONSTRAINT chk_sr_score  CHECK (Score BETWEEN 1 AND 5), -- RB8
     CONSTRAINT chk_sr_status CHECK (Status IN ('Pending','Published','Hidden'))
 );

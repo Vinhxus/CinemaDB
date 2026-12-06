@@ -1,13 +1,9 @@
--- =====================================================================
--- 05_sample_data.sql  —  Dữ liệu mẫu (mỗi bảng >= 5 dòng)
--- Chạy SAU CÙNG để các trigger kiểm tra luôn dữ liệu mẫu.
--- Mật khẩu mẫu của mọi tài khoản: 123456
--- =====================================================================
+-- 05_sample_data.sql  —  Sample data (>= 5 rows per table)
+-- Run LAST so the triggers also validate the sample data.
+-- Sample password for every account: 123456
 USE cinema;
 
--- ---------------------------------------------------------------------
 -- MODULE 1 (Vinh)
--- ---------------------------------------------------------------------
 INSERT INTO Cinema (CinemaID, CinemaName, Address) VALUES
 (1, 'Cinema Quận 1',     '135 Hai Bà Trưng, Phường Bến Nghé, Quận 1, TP.HCM'),
 (2, 'Cinema Thủ Đức',    '216 Võ Văn Ngân, Phường Bình Thọ, TP. Thủ Đức, TP.HCM'),
@@ -41,9 +37,9 @@ INSERT INTO Client (UserID, Address, RewardPoints) VALUES
 (14, '7 Lê Văn Việt, TP. Thủ Đức, TP.HCM',       0),
 (15, '101 Quang Trung, Gò Vấp, TP.HCM',          0),
 (16, '23 Cộng Hòa, Tân Bình, TP.HCM',            0);
--- RewardPoints để 0: sẽ được trigger 2.2.2 cộng khi có thanh toán thành công
+-- RewardPoints start at 0: trigger 2.2.2 adds points on successful payment
 
--- Manager trước (không có SupervisorID), rồi Cashier
+-- Managers first (no SupervisorID), then Cashiers
 INSERT INTO Staff (UserID, StartDate, Salary, Status, Position, CinemaID, SupervisorID) VALUES
 (1, '2015-06-01', 32000000, 'Active', 'Manager', 1, NULL),
 (2, '2017-03-15', 30000000, 'Active', 'Manager', 2, NULL),
@@ -58,9 +54,7 @@ INSERT INTO Staff (UserID, StartDate, Salary, Status, Position, CinemaID, Superv
 (9,  '2023-09-01', 7500000, 'Suspended', 'Cashier', 3, 3),
 (10, '2020-12-01', 9500000, 'Resigned',  'Cashier', 4, 4);
 
--- ---------------------------------------------------------------------
 -- MODULE 2 (Ca)
--- ---------------------------------------------------------------------
 INSERT INTO ScreeningRoom (CinemaID, RoomNumber, RoomType, Capacity) VALUES
 (1, 1, 'Standard',   0),
 (1, 2, 'IMAX',       0),
@@ -76,18 +70,18 @@ INSERT INTO Seat (CinemaID, RoomNumber, SeatRow, SeatNumber, SeatType) VALUES
 (3, 1, 'A', 1, 'VIP');
 
 INSERT INTO Movie (MovieID, Title, Duration, ReleaseDate, Description, AgeRating, Language) VALUES
-(1, N'Chuyến Tàu Cuối',          110, '2024-01-12', N'Một nhà báo lần theo manh mối trên chuyến tàu đêm.', 'T13', N'Tiếng Việt'),
-(2, N'Mùa Hè Ở Hội An',           95, '2024-03-08', N'Hai người bạn mở lại tiệm ảnh cũ của gia đình.',      'P',   N'Tiếng Việt'),
-(3, N'Vượt Qua Tầng Mây',        120, '2024-05-17', N'Một phi công dẫn đội cứu hộ qua vùng núi.',           'T13', N'Tiếng Việt'),
-(4, N'Bản Đồ Của Biển',          105, '2024-07-19', N'Một thợ lặn tìm lại bản đồ của cha mình.',             'K',   N'Tiếng Việt'),
-(5, N'Thành Phố Không Ngủ',      100, '2024-09-06', N'Một nhạc công đi tìm cảm hứng dọc những con phố đêm.', 'T16', N'Tiếng Việt');
+(1, N'The Last Train', 110, '2024-01-12', N'A journalist follows clues aboard a night train.', 'T13', N'English'),
+(2, N'Summer in Hoi An', 95, '2024-03-08', N'Two friends reopen their family''s old photo studio.', 'P',   N'English'),
+(3, N'Above the Clouds', 120, '2024-05-17', N'A pilot leads a rescue team across a mountainous region.', 'T13', N'English'),
+(4, N'Map of the Sea', 105, '2024-07-19', N'A diver searches for his father''s lost map.', 'K',   N'English'),
+(5, N'The City That Never Sleeps', 100, '2024-09-06', N'A musician wanders the night streets in search of inspiration.','T16', N'English');
 
 INSERT INTO Genre (GenreID, GenreName, Description) VALUES
-(1, N'Bí ẩn',       N'Câu chuyện xoay quanh việc giải mã bí ẩn.'),
-(2, N'Hài',         N'Câu chuyện có tình huống hài hước.'),
-(3, N'Hành động',   N'Câu chuyện có các pha hành động và cứu hộ.'),
-(4, N'Phiêu lưu',   N'Câu chuyện về hành trình khám phá.'),
-(5, N'Chính kịch',  N'Câu chuyện tập trung vào những lựa chọn của nhân vật.');
+(1, N'Mystery', N'Stories revolving around solving a mystery.'),
+(2, N'Comedy', N'Stories featuring humorous situations.'),
+(3, N'Action', N'Stories featuring action sequences and rescue missions.'),
+(4, N'Adventure', N'Stories about journeys of exploration and discovery.'),
+(5, N'Drama', N'Stories focusing on characters'' personal choices and conflicts.');
 
 INSERT INTO MovieGenre (MovieID, GenreID) VALUES
 (1, 1),
@@ -126,10 +120,7 @@ INSERT INTO Screening (CinemaID, RoomNumber, ScreenDate, StartTime, MovieID, For
 (2, 1, @module2_screen_date, '14:00:00', 4, '3D'),
 (3, 1, @module2_screen_date, '18:30:00', 5, '2D');
 
-
--- ---------------------------------------------------------------------
--- MODULE 4 phần TicketCombo (Tài) — cần có trước Booking đã xóa và thay lại bằng module 3
--- ---------------------------------------------------------------------
+-- MODULE 4 TicketCombo part (Tai) — must exist before Booking; removed and replaced by module 3
 SET @d   = @module2_screen_date;
 SET @now = NOW();
 
@@ -176,10 +167,8 @@ INSERT INTO Payment (PaymentID, BookingID, Amount, Method, Partner, Status, Paym
 (7, 7, 76500, 'Card', 'Techcombank', 'Pending', DATE_SUB(@now, INTERVAL 2 MINUTE), 'TCB-70012398');
 UPDATE Payment SET Status = 'Success' WHERE PaymentID = 7;
 
--- ---------------------------------------------------------------------
--- MODULE 4 (Tài)
--- ---------------------------------------------------------------------
--- Sản phẩm 1-5: món lẻ | 6-10: combo bắp nước
+-- MODULE 4 (Tai)
+-- Products 1-5: single items | 6-10: popcorn & drink combos
 INSERT INTO Product (ProductID, ProductName, Description, Price, ProductType) VALUES
 (1,  'Bắp rang bơ vừa',        'Bắp rang vị bơ, cỡ M',                        55000,  'SingleItem'),
 (2,  'Bắp phô mai lớn',        'Bắp rang vị phô mai, cỡ L',                   69000,  'SingleItem'),
@@ -213,11 +202,11 @@ INSERT INTO ComboDetail (ComboID, SingleItemID, Quantity) VALUES
 (9,  5, 1), (9,  3, 1),
 (10, 2, 2), (10, 3, 4);
 
--- Booking 8-11 dùng Combo qua OrderItem để demo hàm fn_CheckCombo:
---   8: hợp lệ (đặt Combo 6 yêu cầu 2 vé 2D Standard + mua thêm 1 nước lẻ)
---   9: thiếu vé (đặt Combo 6 yêu cầu 2 vé, mới có 1 vé)
---   10: sai định dạng (đặt Combo 7 yêu cầu 3D, đặt suất 2D)
---   11: sai loại ghế (đặt Combo 6 yêu cầu Standard, đặt ghế VIP)
+-- Bookings 8-11 use Combos via OrderItem to demo CheckCombo:
+--   8: valid (Combo 6 needs 2 Standard 2D tickets + 1 extra single drink)
+--   9: missing ticket (Combo 6 needs 2 tickets, only 1 booked)
+--   10: wrong format (Combo 7 needs 3D, a 2D screening was booked)
+--   11: wrong seat type (Combo 6 needs Standard, a VIP seat was booked)
 SET @d2 = DATE_ADD(@d, INTERVAL 1 DAY);
 
 INSERT INTO Screening (CinemaID, RoomNumber, ScreenDate, StartTime, MovieID, Format) VALUES
@@ -240,29 +229,29 @@ INSERT INTO Ticket (BookingID, TicketNo, CinemaID, RoomNumber, SeatRow, SeatNumb
 (11, 1, 1, 2, 'A', 1, @d2, '10:00:00', 180000);
 
 INSERT INTO OrderItem (BookingID, ProductID, Quantity, UnitPrice) VALUES
-(8,  6, 1, 265000), -- Combo Đôi 2D Standard
-(8,  4, 1, 39000),  -- Thêm 1 Trà đào lẻ phát sinh -> Tổng tiền Booking 8 = 265,000 + 39,000 = 304,000
-(9,  6, 1, 265000), -- Combo Đôi 2D Standard (nhưng mới có 1 vé)
-(10, 7, 1, 289000), -- Combo VIP 3D (nhưng đặt suất 2D)
-(11, 6, 1, 265000); -- Combo Đôi 2D Standard (nhưng đặt ghế VIP)
+(8,  6, 1, 265000), -- Combo Doi 2D Standard
+(8,  4, 1, 39000),  -- 1 extra single peach tea -> Booking 8 total = 265,000 + 39,000 = 304,000
+(9,  6, 1, 265000), -- Combo Doi 2D Standard (but only 1 ticket)
+(10, 7, 1, 289000), -- Combo VIP 3D (but a 2D screening)
+(11, 6, 1, 265000); -- Combo Doi 2D Standard (but a VIP seat)
 
 INSERT INTO Payment (PaymentID, BookingID, Amount, Method, Partner, Status, PaymentTime, TransactionRef)
 SELECT 8, BookingID, TotalAmount, 'EWallet', 'MoMo', 'Pending', @now, 'MOMO-240008'
 FROM Booking WHERE BookingID = 8;
 UPDATE Payment SET Status = 'Success' WHERE PaymentID = 8;
 
--- Review chỉ viết trên booking đã thanh toán (1, 2, 3, 6, 7), đúng khách và đúng phim / rạp
+-- Reviews only on paid bookings (1, 2, 3, 6, 7), by the right client for the right movie / cinema
 INSERT INTO Review (ReviewID, ClientID, BookingID, Comment, CreatedAt, ReviewType) VALUES
-(1,  11, 1, 'Cốt truyện cuốn hút, đoạn kết bất ngờ.',   DATE_SUB(@now, INTERVAL 5 DAY),    'Movie'),
-(2,  12, 2, 'Cảnh quay vùng núi rất đẹp.',              DATE_SUB(@now, INTERVAL 4 DAY),    'Movie'),
-(3,  13, 3, 'Nội dung ổn nhưng hơi dài.',               DATE_SUB(@now, INTERVAL 3 DAY),    'Movie'),
-(4,  16, 6, 'Nhẹ nhàng, xem rất dễ chịu.',              DATE_SUB(@now, INTERVAL 2 DAY),    'Movie'),
-(5,  12, 7, 'Hình ảnh Hội An đẹp, nhịp phim hơi chậm.', DATE_SUB(@now, INTERVAL 1 DAY),    'Movie'),
-(6,  11, 1, 'Phòng chiếu sạch sẽ.',                     DATE_SUB(@now, INTERVAL 5 DAY),    'Service'),
-(7,  12, 2, 'Âm thanh phòng IMAX rất tốt.',             DATE_SUB(@now, INTERVAL 4 DAY),    'Service'),
-(8,  13, 3, 'Phải xếp hàng chờ hơi lâu.',               DATE_SUB(@now, INTERVAL 3 DAY),    'Service'),
-(9,  16, 6, 'Nhân viên hỗ trợ nhiệt tình.',             DATE_SUB(@now, INTERVAL 2 DAY),    'Service'),
-(10, 12, 7, 'Máy lạnh hơi yếu.',                        DATE_SUB(@now, INTERVAL 1 DAY),    'Service');
+(1,  11, 1, 'Engaging plot with an unexpected ending.',DATE_SUB(@now, INTERVAL 5 DAY),    'Movie'),
+(2,  12, 2, 'The mountain scenery cinematography is gorgeous.', DATE_SUB(@now, INTERVAL 4 DAY),    'Movie'),
+(3,  13, 3, 'Decent storyline, though a bit too long.', DATE_SUB(@now, INTERVAL 3 DAY),    'Movie'),
+(4,  16, 6, 'Lighthearted and very pleasant to watch.',DATE_SUB(@now, INTERVAL 2 DAY),    'Movie'),
+(5,  12, 7, 'Beautiful shots of Hoi An, pacing is a bit slow.', DATE_SUB(@now, INTERVAL 1 DAY),    'Movie'),
+(6,  11, 1, 'Clean theater room.', DATE_SUB(@now, INTERVAL 5 DAY),    'Service'),
+(7,  12, 2, 'The IMAX sound system is amazing.', DATE_SUB(@now, INTERVAL 4 DAY),    'Service'),
+(8,  13, 3, 'Had to wait in line for quite a while.', DATE_SUB(@now, INTERVAL 3 DAY),    'Service'),
+(9,  16, 6, 'Very helpful and enthusiastic staff.', DATE_SUB(@now, INTERVAL 2 DAY),    'Service'),
+(10, 12, 7, 'The air conditioning was a bit weak.', DATE_SUB(@now, INTERVAL 1 DAY),    'Service');
 
 INSERT INTO MovieReview (ReviewID, MovieID, Score, LikeCount) VALUES
 (1, 1, 5, 12),

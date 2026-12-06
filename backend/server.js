@@ -1,4 +1,4 @@
-// Backend Express. Thêm/sửa/xóa đều gọi stored procedure (đề bắt buộc), không dùng ORM.
+// Express backend. Insert/update/delete always call stored procedures (required by the assignment), no ORM.
 const express = require('express')
 const cors = require('cors')
 const { pool, callProc, sendError } = require('./db')
@@ -9,7 +9,7 @@ app.use(express.json())
 
 const orNull = (v) => (v === undefined || v === '' ? null : v)
 
-// Kiểm tra kết nối: http://localhost:5000/api/health
+// Connection check: http://localhost:5000/api/health
 app.get('/api/health', async (req, res) => {
   try {
     const [rows] = await pool.query('SELECT DATABASE() AS db, VERSION() AS version')
@@ -17,64 +17,64 @@ app.get('/api/health', async (req, res) => {
   } catch (err) { sendError(res, err) }
 })
 
-// ===================== NHÂN VIÊN (mục 3.1, 3.2) =====================
+// ===================== Vinh: STAFF (2.1, 2.3 P1 / screens 3.1, 3.2) =====================
 
-// Danh sách -> sp_ListStaff (P1, mục 2.3)
+// List -> ListStaff (P1, section 2.3)
 app.get('/api/staff', async (req, res) => {
   const { keyword, cinemaId, position, status, sortBy } = req.query
   try {
-    const rows = await callProc('sp_ListStaff', [
+    const rows = await callProc('ListStaff', [
       orNull(keyword), cinemaId ? Number(cinemaId) : null, orNull(position), orNull(status), sortBy || 'name',
     ])
     res.json(rows)
   } catch (err) { sendError(res, err) }
 })
 
-// Lấy 1 nhân viên để đổ vào form sửa
+// Get one staff member to fill the edit form
 app.get('/api/staff/:id', async (req, res) => {
   try {
     const [rows] = await pool.query(
       `SELECT s.UserID, u.Name, u.BirthDate, u.Email, u.Phone, s.StartDate, s.Salary,
               s.Status, s.Position, s.CinemaID, s.SupervisorID
        FROM Staff s JOIN Users u ON u.UserID = s.UserID WHERE s.UserID = ?`, [req.params.id])
-    if (rows.length === 0) return res.status(404).json({ error: 'Không tìm thấy nhân viên' })
+    if (rows.length === 0) return res.status(404).json({ error: 'Staff member not found' })
     res.json(rows[0])
   } catch (err) { sendError(res, err) }
 })
 
-// Thêm -> sp_InsertStaff
+// Insert -> InsertStaff
 app.post('/api/staff', async (req, res) => {
   const b = req.body
   try {
-    const rows = await callProc('sp_InsertStaff', [
+    const rows = await callProc('InsertStaff', [
       b.name, orNull(b.birthDate), b.email, b.phone, b.password,
       orNull(b.startDate), orNull(b.salary), b.position, orNull(b.cinemaId), orNull(b.supervisorId),
     ])
-    res.status(201).json({ message: 'Thêm nhân viên thành công', userId: rows[0]?.NewUserID })
+    res.status(201).json({ message: 'Staff member added successfully', userId: rows[0]?.NewUserID })
   } catch (err) { sendError(res, err) }
 })
 
-// Sửa -> sp_UpdateStaff
+// Update -> UpdateStaff
 app.put('/api/staff/:id', async (req, res) => {
   const b = req.body
   try {
-    await callProc('sp_UpdateStaff', [
+    await callProc('UpdateStaff', [
       Number(req.params.id), b.name, orNull(b.birthDate), b.email, b.phone,
       orNull(b.startDate), orNull(b.salary), b.position, b.status, orNull(b.cinemaId), orNull(b.supervisorId),
     ])
-    res.json({ message: 'Cập nhật nhân viên thành công' })
+    res.json({ message: 'Staff member updated successfully' })
   } catch (err) { sendError(res, err) }
 })
 
-// Xóa -> sp_DeleteStaff
+// Delete -> DeleteStaff
 app.delete('/api/staff/:id', async (req, res) => {
   try {
-    await callProc('sp_DeleteStaff', [Number(req.params.id)])
-    res.json({ message: 'Đã xóa nhân viên' })
+    await callProc('DeleteStaff', [Number(req.params.id)])
+    res.json({ message: 'Staff member deleted' })
   } catch (err) { sendError(res, err) }
 })
 
-// ===================== DỮ LIỆU CHO COMBOBOX =====================
+// ===================== DROPDOWN DATA =====================
 
 app.get('/api/cinemas', async (req, res) => {
   try {
@@ -83,7 +83,7 @@ app.get('/api/cinemas', async (req, res) => {
   } catch (err) { sendError(res, err) }
 })
 
-// Manager đang Active của 1 rạp (để chọn người quản lý cho Cashier)
+// Active managers of a cinema (to pick a supervisor for a Cashier)
 app.get('/api/managers', async (req, res) => {
   const cinemaId = req.query.cinemaId || null
   try {
@@ -102,49 +102,9 @@ app.get('/api/genres', async (req, res) => {
   } catch (err) { sendError(res, err) }
 })
 
-// ===================== THỐNG KÊ (mục 3.3) =====================
-// TODO(Tài): tên và tham số phải khớp với SQL trong 03_procedures.sql và 04_functions.sql
+// ===================== Ca: SCREENINGS (2.2.1 trigger, 2.4 F1) =====================
 
-// -> sp_ReviewStatsByMovie (P2)
-app.get('/api/reports/review-stats', async (req, res) => {
-  const { genreId, fromDate, minReviews } = req.query
-  if (minReviews && (!Number.isInteger(+minReviews) || +minReviews < 0)) {
-    return res.status(400).json({ error: 'Số review tối thiểu phải là số nguyên không âm' })
-  }
-  try {
-    const rows = await callProc('sp_ReviewStatsByMovie', [
-      genreId ? Number(genreId) : null, orNull(fromDate), minReviews ? Number(minReviews) : 0,
-    ])
-    res.json(rows)
-  } catch (err) { sendError(res, err) }
-})
-
-// -> fn_CheckTicketCombo (F2)
-app.get('/api/reports/check-combo/:bookingId', async (req, res) => {
-  const id = Number(req.params.bookingId)
-  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Mã booking phải là số nguyên dương' })
-  try {
-    const [rows] = await pool.query('SELECT fn_CheckTicketCombo(?) AS result', [id])
-    res.json({ result: rows[0].result })
-  } catch (err) { sendError(res, err) }
-})
-
-// -> fn_RoomOccupancyRate (F1)
-// TODO(Ca): tên/tham số phải khớp với SQL trong 04_functions.sql
-app.get('/api/reports/occupancy', async (req, res) => {
-  const cinemaId = Number(req.query.cinemaId)
-  const roomNumber = Number(req.query.roomNumber)
-  const { date } = req.query
-  if (!Number.isInteger(cinemaId) || cinemaId <= 0) return res.status(400).json({ error: 'Vui lòng chọn rạp' })
-  if (!Number.isInteger(roomNumber) || roomNumber <= 0) return res.status(400).json({ error: 'Vui lòng chọn phòng chiếu' })
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Vui lòng chọn ngày chiếu hợp lệ' })
-  try {
-    const [rows] = await pool.query('SELECT fn_RoomOccupancyRate(?, ?, ?) AS result', [cinemaId, roomNumber, date])
-    res.json({ result: rows[0].result })
-  } catch (err) { sendError(res, err) }
-})
-
-// Phòng chiếu của 1 rạp (combobox cho F1)
+// Screening rooms of a cinema (dropdown)
 app.get('/api/rooms', async (req, res) => {
   try {
     const [rows] = await pool.query(
@@ -155,110 +115,185 @@ app.get('/api/rooms', async (req, res) => {
   } catch (err) { sendError(res, err) }
 })
 
-// ===================== XEM TOÀN BỘ DATABASE (chỉ đọc) =====================
-// Dùng cho trang Tổng quan và Duyệt dữ liệu. Chỉ SELECT, không sửa dữ liệu.
-// Tên bảng lấy từ danh sách cố định bên dưới, không lấy thẳng từ người dùng (tránh SQL injection).
-
-const TABLE_GROUPS = [
-  { key: 'M1', title: 'Người dùng', owner: 'Vinh', tables: ['Cinema', 'Users', 'Client', 'Staff'] },
-  { key: 'M2', title: 'Rạp và phim', owner: 'Ca',
-    tables: ['ScreeningRoom', 'Seat', 'Movie', 'Genre', 'MovieGenre', 'Actor', 'Perform', 'PerformRole', 'Screening'] },
-  { key: 'M3', title: 'Đặt vé và thanh toán', owner: 'Hoàng', tables: ['Promotion', 'Booking', 'Ticket', 'Payment'] },
-  { key: 'M4', title: 'Combo và đánh giá', owner: 'Tài',
-    tables: ['TicketCombo', 'Product', 'SingleItem', 'FoodCombo', 'ComboDetail', 'OrderItem', 'Review', 'MovieReview', 'ServiceReview'] },
-]
-const ALL_TABLES = TABLE_GROUPS.flatMap((g) => g.tables)
-const HIDDEN_COLUMNS = { Users: ['HashedPassword'] }               // không đưa mật khẩu lên giao diện
-const DERIVED_COLUMNS = {                                          // thuộc tính dẫn xuất do trigger 2.2.2 tính
-  Booking: ['TotalAmount', 'EarnedPoints'],
-  Client: ['RewardPoints'],
-}
-// Trên Windows MySQL lưu tên bảng chữ thường -> đổi về tên chuẩn
-const canonical = (name) => ALL_TABLES.find((t) => t.toLowerCase() === String(name || '').toLowerCase()) || name
-
-app.get('/api/schema', async (req, res) => {
+// Dates that have at least one screening (quick-pick buttons)
+app.get('/api/screening-dates', async (req, res) => {
   try {
-    const counts = {}
-    for (const t of ALL_TABLES) {
-      try {
-        const [r] = await pool.query(`SELECT COUNT(*) AS n FROM \`${t}\``)
-        counts[t] = Number(r[0].n)
-      } catch { counts[t] = null }                                 // bảng chưa được tạo
-    }
-    const [routines] = await pool.query(
-      `SELECT ROUTINE_NAME AS name, ROUTINE_TYPE AS type FROM information_schema.ROUTINES
-       WHERE ROUTINE_SCHEMA = DATABASE() ORDER BY ROUTINE_TYPE, ROUTINE_NAME`)
-    const [triggers] = await pool.query(
-      `SELECT TRIGGER_NAME AS name, ACTION_TIMING AS timing, EVENT_MANIPULATION AS event,
-              EVENT_OBJECT_TABLE AS tableName FROM information_schema.TRIGGERS
-       WHERE TRIGGER_SCHEMA = DATABASE() ORDER BY EVENT_OBJECT_TABLE, TRIGGER_NAME`)
-    res.json({
-      groups: TABLE_GROUPS.map((g) => ({ ...g, tables: g.tables.map((t) => ({ name: t, rows: counts[t] })) })),
-      routines,
-      triggers: triggers.map((t) => ({ ...t, tableName: canonical(t.tableName) })),
-    })
+    const [rows] = await pool.query('SELECT DISTINCT ScreenDate FROM Screening ORDER BY ScreenDate')
+    res.json(rows.map((r) => r.ScreenDate))
   } catch (err) { sendError(res, err) }
 })
 
-app.get('/api/tables/:name', async (req, res) => {
-  const table = ALL_TABLES.find((t) => t.toLowerCase() === req.params.name.toLowerCase())
-  if (!table) return res.status(404).json({ error: `Không có bảng "${req.params.name}" trong database` })
+// -> RoomOccupancyRate (F1), plus a per-screening breakdown for the same room and date
+app.get('/api/reports/occupancy', async (req, res) => {
+  const cinemaId = Number(req.query.cinemaId)
+  const roomNumber = Number(req.query.roomNumber)
+  const { date } = req.query
+  if (!Number.isInteger(cinemaId) || cinemaId <= 0) return res.status(400).json({ error: 'Please select a cinema' })
+  if (!Number.isInteger(roomNumber) || roomNumber <= 0) return res.status(400).json({ error: 'Please select a screening room' })
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Please select a valid screening date' })
   try {
-    const [cols] = await pool.query(
-      `SELECT COLUMN_NAME AS name, COLUMN_TYPE AS type, IS_NULLABLE AS nullable, COLUMN_KEY AS keyType,
-              COLUMN_DEFAULT AS defaultValue, EXTRA AS extra
-       FROM information_schema.COLUMNS
-       WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = LOWER(?) ORDER BY ORDINAL_POSITION`, [table])
-    if (cols.length === 0) return res.status(404).json({ error: `Bảng ${table} chưa được tạo. Hãy chạy 01_schema.sql` })
+    const [rows] = await pool.query('SELECT RoomOccupancyRate(?, ?, ?) AS result', [cinemaId, roomNumber, date])
+    const [screenings] = await pool.query(
+      `SELECT s.StartTime, ADDTIME(s.StartTime, SEC_TO_TIME(m.Duration * 60)) AS EndTime,
+              m.MovieID, m.Title, m.Duration, s.Format, r.Capacity,
+              (SELECT COUNT(DISTINCT t.SeatRow, t.SeatNumber)
+                 FROM Ticket t JOIN Booking b ON b.BookingID = t.BookingID
+                WHERE t.CinemaID = s.CinemaID AND t.RoomNumber = s.RoomNumber
+                  AND t.ScreenDate = s.ScreenDate AND t.StartTime = s.StartTime
+                  AND t.Status IN ('Valid','CheckedIn') AND b.Status IN ('Holding','Paid')) AS SoldSeats
+       FROM Screening s
+       JOIN Movie m ON m.MovieID = s.MovieID
+       JOIN ScreeningRoom r ON r.CinemaID = s.CinemaID AND r.RoomNumber = s.RoomNumber
+       WHERE s.CinemaID = ? AND s.RoomNumber = ? AND s.ScreenDate = ?
+       ORDER BY s.StartTime`, [cinemaId, roomNumber, date])
+    res.json({ result: rows[0].result, screenings })
+  } catch (err) { sendError(res, err) }
+})
 
-    const [pk] = await pool.query(
-      `SELECT COLUMN_NAME AS col FROM information_schema.KEY_COLUMN_USAGE
-       WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = LOWER(?) AND CONSTRAINT_NAME = 'PRIMARY'`, [table])
-    const [fks] = await pool.query(
-      `SELECT CONSTRAINT_NAME AS name, COLUMN_NAME AS col, REFERENCED_TABLE_NAME AS refTable, REFERENCED_COLUMN_NAME AS refCol
-       FROM information_schema.KEY_COLUMN_USAGE
-       WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = LOWER(?) AND REFERENCED_TABLE_NAME IS NOT NULL`, [table])
-    const [uniques] = await pool.query(
-      `SELECT k.CONSTRAINT_NAME AS name, k.COLUMN_NAME AS col
-       FROM information_schema.TABLE_CONSTRAINTS t
-       JOIN information_schema.KEY_COLUMN_USAGE k
-         ON k.CONSTRAINT_SCHEMA = t.CONSTRAINT_SCHEMA AND k.CONSTRAINT_NAME = t.CONSTRAINT_NAME AND k.TABLE_NAME = t.TABLE_NAME
-       WHERE t.TABLE_SCHEMA = DATABASE() AND LOWER(t.TABLE_NAME) = LOWER(?) AND t.CONSTRAINT_TYPE = 'UNIQUE'`, [table])
-    const [checks] = await pool.query(
-      `SELECT c.CONSTRAINT_NAME AS name, c.CHECK_CLAUSE AS clause
-       FROM information_schema.TABLE_CONSTRAINTS t
-       JOIN information_schema.CHECK_CONSTRAINTS c
-         ON c.CONSTRAINT_SCHEMA = t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME = t.CONSTRAINT_NAME
-       WHERE t.TABLE_SCHEMA = DATABASE() AND LOWER(t.TABLE_NAME) = LOWER(?) AND t.CONSTRAINT_TYPE = 'CHECK'
-       ORDER BY c.CONSTRAINT_NAME`, [table])
-    const [triggers] = await pool.query(
-      `SELECT TRIGGER_NAME AS name, ACTION_TIMING AS timing, EVENT_MANIPULATION AS event
-       FROM information_schema.TRIGGERS
-       WHERE TRIGGER_SCHEMA = DATABASE() AND LOWER(EVENT_OBJECT_TABLE) = LOWER(?) ORDER BY TRIGGER_NAME`, [table])
+// ===================== Hoang: BOOKINGS (2.2.2 derived attributes) =====================
+// Read-only: TotalAmount, EarnedPoints and RewardPoints are computed by triggers in the database.
 
-    const hidden = HIDDEN_COLUMNS[table] || []
-    const visible = cols.filter((c) => !hidden.includes(c.name))
-    const pkCols = pk.map((p) => p.col)
+app.get('/api/clients', async (req, res) => {
+  try {
     const [rows] = await pool.query(
-      `SELECT ${visible.map((c) => `\`${c.name}\``).join(', ')} FROM \`${table}\`
-       ${pkCols.length ? 'ORDER BY ' + pkCols.map((c) => `\`${c}\``).join(', ') : ''} LIMIT 1000`)
+      `SELECT c.UserID, u.Name, u.Email, c.RewardPoints,
+              COALESCE(SUM(b.EarnedPoints), 0) AS SumEarnedPoints,
+              COUNT(b.BookingID) AS Bookings,
+              SUM(b.EarnedPoints IS NOT NULL) AS PaidBookings
+       FROM Client c JOIN Users u ON u.UserID = c.UserID
+       LEFT JOIN Booking b ON b.ClientID = c.UserID
+       GROUP BY c.UserID, u.Name, u.Email, c.RewardPoints
+       ORDER BY c.RewardPoints DESC, u.Name`)
+    res.json(rows)
+  } catch (err) { sendError(res, err) }
+})
 
+app.get('/api/bookings', async (req, res) => {
+  const { status, clientId } = req.query
+  try {
+    const [rows] = await pool.query(
+      `SELECT b.BookingID, b.ClientID, u.Name AS ClientName, b.BookingTime, b.Channel, b.Status,
+              p.PromoCode, b.TotalAmount, b.EarnedPoints,
+              (SELECT COUNT(*) FROM Ticket t WHERE t.BookingID = b.BookingID AND t.Status IN ('Valid','CheckedIn')) AS Tickets,
+              (SELECT COUNT(*) FROM OrderItem oi JOIN Combo c ON c.ProductID = oi.ProductID WHERE oi.BookingID = b.BookingID) AS Combos,
+              CASE WHEN EXISTS (SELECT 1 FROM Payment pm WHERE pm.BookingID = b.BookingID AND pm.Status = 'Success') THEN 'Success'
+                   WHEN EXISTS (SELECT 1 FROM Payment pm WHERE pm.BookingID = b.BookingID) THEN 'Not paid'
+                   ELSE 'No payment' END AS PaymentStatus
+       FROM Booking b
+       JOIN Users u ON u.UserID = b.ClientID
+       LEFT JOIN Promotion p ON p.PromotionID = b.PromotionID
+       WHERE (? IS NULL OR b.Status = ?) AND (? IS NULL OR b.ClientID = ?)
+       ORDER BY b.BookingID`, [orNull(status), orNull(status), orNull(clientId), orNull(clientId)])
+    res.json(rows)
+  } catch (err) { sendError(res, err) }
+})
+
+// Everything about one booking + the TotalAmount breakdown recomputed step by step
+async function bookingDetail(id) {
+  const [[booking]] = await pool.query(
+    `SELECT b.*, u.Name AS ClientName, c.RewardPoints, p.PromoCode, p.DiscountType, p.DiscountValue
+     FROM Booking b JOIN Users u ON u.UserID = b.ClientID JOIN Client c ON c.UserID = b.ClientID
+     LEFT JOIN Promotion p ON p.PromotionID = b.PromotionID WHERE b.BookingID = ?`, [id])
+  if (!booking) return null
+  const [tickets] = await pool.query(
+    `SELECT t.TicketNo, t.CinemaID, t.RoomNumber, CONCAT(t.SeatRow, t.SeatNumber) AS Seat, st.SeatType,
+            t.ScreenDate, t.StartTime, sc.Format, m.Title, t.Price, t.Status
+     FROM Ticket t
+     JOIN Seat st ON st.CinemaID = t.CinemaID AND st.RoomNumber = t.RoomNumber
+                 AND st.SeatRow = t.SeatRow AND st.SeatNumber = t.SeatNumber
+     JOIN Screening sc ON sc.CinemaID = t.CinemaID AND sc.RoomNumber = t.RoomNumber
+                      AND sc.ScreenDate = t.ScreenDate AND sc.StartTime = t.StartTime
+     JOIN Movie m ON m.MovieID = sc.MovieID
+     WHERE t.BookingID = ? ORDER BY t.TicketNo`, [id])
+  const [items] = await pool.query(
+    `SELECT oi.ProductID, p.ProductName, p.ProductType, oi.Quantity, oi.UnitPrice,
+            oi.Quantity * oi.UnitPrice AS LineTotal,
+            c.TicketCount, c.SeatType, c.Format, c.StartDate, c.EndDate
+     FROM OrderItem oi JOIN Product p ON p.ProductID = oi.ProductID
+     LEFT JOIN Combo c ON c.ProductID = oi.ProductID
+     WHERE oi.BookingID = ? ORDER BY oi.ProductID`, [id])
+  const [payments] = await pool.query(
+    `SELECT PaymentID, Amount, Method, Partner, Status, PaymentTime, TransactionRef
+     FROM Payment WHERE BookingID = ? ORDER BY PaymentID`, [id])
+
+  // Same rules as the CalcBookingTotal function: the first N valid tickets are covered by combos
+  const comboSeats = items.reduce((s, i) => s + (i.TicketCount ? i.Quantity * i.TicketCount : 0), 0)
+  const validTickets = tickets.filter((t) => t.Status === 'Valid' || t.Status === 'CheckedIn')
+  const chargedTickets = validTickets.slice(comboSeats)
+  const ticketAmount = chargedTickets.reduce((s, t) => s + Number(t.Price), 0)
+  const productAmount = items.reduce((s, i) => s + Number(i.LineTotal), 0)
+  const subtotal = ticketAmount + productAmount
+  let discount = 0
+  if (booking.PromoCode) {
+    discount = booking.DiscountType === 'Percentage' ? subtotal * Number(booking.DiscountValue) / 100 : Number(booking.DiscountValue)
+  }
+  const expectedTotal = Math.round(Math.max(subtotal - discount, 0))
+  const paid = payments.some((p) => p.Status === 'Success')
+  const breakdown = {
+    validTickets: validTickets.length,
+    comboSeats: Math.min(comboSeats, validTickets.length),
+    chargedTickets: chargedTickets.length,
+    ticketAmount, productAmount, subtotal, discount: Math.round(discount),
+    expectedTotal, paid,
+    expectedPoints: paid ? Math.floor(expectedTotal / 10000) : null,
+  }
+  return { booking, tickets, items, payments, breakdown }
+}
+
+app.get('/api/bookings/:id', async (req, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Booking ID must be a positive integer' })
+  try {
+    const detail = await bookingDetail(id)
+    if (!detail) return res.status(404).json({ error: `Booking ${id} not found` })
+    res.json(detail)
+  } catch (err) { sendError(res, err) }
+})
+
+// ===================== Tai: REVIEWS AND COMBOS (2.3 P2, 2.4 F2) =====================
+
+// -> ReviewStatsByMovie (P2)
+app.get('/api/reports/review-stats', async (req, res) => {
+  const { genreId, fromDate, minReviews } = req.query
+  if (minReviews && (!Number.isInteger(+minReviews) || +minReviews < 0)) {
+    return res.status(400).json({ error: 'Minimum number of reviews must be a non-negative integer' })
+  }
+  try {
+    const rows = await callProc('ReviewStatsByMovie', [
+      genreId ? Number(genreId) : null, orNull(fromDate), minReviews ? Number(minReviews) : 0,
+    ])
+    res.json(rows)
+  } catch (err) { sendError(res, err) }
+})
+
+// Reviews of one movie (detail under a P2 row)
+app.get('/api/movies/:id/reviews', async (req, res) => {
+  const { fromDate } = req.query
+  try {
+    const [rows] = await pool.query(
+      `SELECT r.ReviewID, u.Name AS ClientName, r.BookingID, mr.Score, mr.LikeCount, r.Comment, r.CreatedAt
+       FROM MovieReview mr JOIN Review r ON r.ReviewID = mr.ReviewID JOIN Users u ON u.UserID = r.ClientID
+       WHERE mr.MovieID = ? AND (? IS NULL OR r.CreatedAt >= ?)
+       ORDER BY mr.Score DESC, r.CreatedAt DESC`, [Number(req.params.id), orNull(fromDate), orNull(fromDate)])
+    res.json(rows)
+  } catch (err) { sendError(res, err) }
+})
+
+// -> CheckCombo (F2), plus the combos and tickets of the booking
+app.get('/api/reports/check-combo/:bookingId', async (req, res) => {
+  const id = Number(req.params.bookingId)
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Booking ID must be a positive integer' })
+  try {
+    const [rows] = await pool.query('SELECT CheckCombo(?) AS result', [id])
+    const detail = await bookingDetail(id)
     res.json({
-      table,
-      columns: visible.map((c) => ({
-        ...c,
-        primaryKey: pkCols.includes(c.name),
-        unique: uniques.some((u) => u.col === c.name),
-        derived: (DERIVED_COLUMNS[table] || []).includes(c.name),
-        references: fks.filter((f) => f.col === c.name).map((f) => ({ table: canonical(f.refTable), column: f.refCol })),
-      })),
-      hiddenColumns: hidden,
-      checks,
-      triggers,
-      rows,
+      result: rows[0].result,
+      booking: detail?.booking ?? null,
+      combos: detail ? detail.items.filter((i) => i.TicketCount) : [],
+      tickets: detail?.tickets ?? [],
     })
   } catch (err) { sendError(res, err) }
 })
 
 const PORT = process.env.PORT || 5000
-app.listen(PORT, () => console.log(`Backend chạy tại http://localhost:${PORT}`))
+app.listen(PORT, () => console.log(`Backend running at http://localhost:${PORT}`))

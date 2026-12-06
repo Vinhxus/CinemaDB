@@ -7,11 +7,11 @@ const pool = mysql.createPool({
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASS || '',
   database: process.env.DB_NAME || 'cinema',
-  dateStrings: true,          // trả DATE dạng 'YYYY-MM-DD', tránh lệch múi giờ
+  dateStrings: true,          // return DATE as 'YYYY-MM-DD' to avoid timezone shifts
   charset: 'utf8mb4',
 });
 
-// Gọi stored procedure: callProc('sp_ListStaff', [a, b, c]) -> mảng dòng của result set đầu tiên
+// Call a stored procedure: callProc('ListStaff', [a, b, c]) -> rows of the first result set
 async function callProc(name, params = []) {
   const placeholders = params.map(() => '?').join(',');
   const [results] = await pool.query(`CALL ${name}(${placeholders})`, params);

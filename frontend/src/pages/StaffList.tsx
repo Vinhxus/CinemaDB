@@ -1,5 +1,5 @@
-// Mục 3.2: Danh sách nhân viên lấy bằng thủ tục sp_ListStaff (P1, mục 2.3)
-// Có tìm kiếm, lọc, sắp xếp; đổi trạng thái và xóa ngay trên danh sách
+// Section 3.2: staff list loaded with procedure ListStaff (P1, section 2.3)
+// Search, filter, sort; change status and delete directly in the list
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatDate, formatMoney, request, toQuery } from '../api.ts'
@@ -25,7 +25,7 @@ export default function StaffList({ flash, goTo }: Props) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState(flash ?? '')
 
-  // Gọi sp_ListStaff qua backend. Không xóa thông báo ở đây để lỗi của thao tác trước vẫn hiện
+  // Call ListStaff through the backend. Messages are not cleared here so the previous action's error stays visible
   async function load(f: Filters) {
     setLoading(true)
     try {
@@ -42,7 +42,7 @@ export default function StaffList({ flash, goTo }: Props) {
     load(DEFAULT_FILTERS)
   }, [])
 
-  // Combobox: lọc ngay khi đổi. Ô từ khóa: bấm Tìm hoặc Enter
+  // Dropdowns filter immediately. Keyword box: click Search or press Enter
   function changeFilter(key: keyof Filters, value: string) {
     const next = { ...filters, [key]: value }
     setFilters(next)
@@ -51,7 +51,7 @@ export default function StaffList({ flash, goTo }: Props) {
 
   function handleSearch(e: FormEvent) {
     e.preventDefault()
-    if (filters.keyword.length > 100) { setError('Từ khóa tối đa 100 ký tự'); return }
+    if (filters.keyword.length > 100) { setError('Keyword can be at most 100 characters'); return }
     setError('')
     load(filters)
   }
@@ -62,7 +62,7 @@ export default function StaffList({ flash, goTo }: Props) {
     load(DEFAULT_FILTERS)
   }
 
-  // Bấm tiêu đề cột để sắp xếp
+  // Click a column header to sort
   function sortBy(col: 'name' | 'salary' | 'start_date') {
     let s: string = col
     if (col === 'salary') s = filters.sortBy === 'salary_asc' ? 'salary_desc' : 'salary_asc'
@@ -75,7 +75,7 @@ export default function StaffList({ flash, goTo }: Props) {
     return ''
   }
 
-  // Đổi trạng thái ngay trên danh sách -> sp_UpdateStaff
+  // Change status directly in the list -> UpdateStaff
   async function changeStatus(row: Staff, status: string) {
     setError(''); setMessage('')
     try {
@@ -87,20 +87,20 @@ export default function StaffList({ flash, goTo }: Props) {
           status, cinemaId: row.CinemaID, supervisorId: row.SupervisorID,
         }),
       })
-      setMessage(`Đã đổi trạng thái của ${row.Name} thành ${status}`)
+      setMessage(`Changed the status of ${row.Name} to ${status}`)
     } catch (err) {
       setError(`${row.Name}: ${(err as Error).message}`)
     }
-    load(filters) // tải lại (nếu lỗi thì select trở về giá trị cũ)
+    load(filters) // reload (on error the select goes back to the old value)
   }
 
-  // Xóa ngay trên danh sách -> sp_DeleteStaff
+  // Delete directly in the list -> DeleteStaff
   async function remove(row: Staff) {
-    if (!confirm(`Xóa vĩnh viễn nhân viên "${row.Name}"?`)) return
+    if (!confirm(`Permanently delete staff member "${row.Name}"?`)) return
     setError(''); setMessage('')
     try {
       await request(`/staff/${row.UserID}`, { method: 'DELETE' })
-      setMessage(`Đã xóa nhân viên ${row.Name}`)
+      setMessage(`Deleted staff member ${row.Name}`)
       load(filters)
     } catch (err) {
       setError(`${row.Name}: ${(err as Error).message}`)
@@ -113,36 +113,36 @@ export default function StaffList({ flash, goTo }: Props) {
   return (
     <div className="rounded-xl bg-white p-6 shadow-sm">
       <div className="mb-5 flex items-center justify-between">
-        <h2 className="text-xl font-bold">Danh sách nhân viên</h2>
-        <button className="btn-primary" onClick={() => goTo({ name: 'form' })}>+ Thêm nhân viên</button>
+        <h2 className="text-xl font-bold">Staff list</h2>
+        <button className="btn-primary" onClick={() => goTo({ name: 'form' })}>+ Add staff</button>
       </div>
 
       <form onSubmit={handleSearch} className="mb-4 flex flex-wrap gap-2">
-        <input className="input min-w-60 flex-1" placeholder="Tìm theo tên, email, số điện thoại..."
+        <input className="input min-w-60 flex-1" placeholder="Search by name, email, phone number..."
                value={filters.keyword} onChange={(e) => changeFilter('keyword', e.target.value)} />
         <select className="input w-auto" value={filters.cinemaId} onChange={(e) => changeFilter('cinemaId', e.target.value)}>
-          <option value="">Tất cả rạp</option>
+          <option value="">All cinemas</option>
           {cinemas.map((c) => <option key={c.CinemaID} value={c.CinemaID}>{c.CinemaName}</option>)}
         </select>
         <select className="input w-auto" value={filters.position} onChange={(e) => changeFilter('position', e.target.value)}>
-          <option value="">Mọi chức vụ</option>
+          <option value="">All positions</option>
           <option value="Manager">Manager</option>
           <option value="Cashier">Cashier</option>
         </select>
         <select className="input w-auto" value={filters.status} onChange={(e) => changeFilter('status', e.target.value)}>
-          <option value="">Mọi trạng thái</option>
+          <option value="">All statuses</option>
           <option value="Active">Active</option>
           <option value="Suspended">Suspended</option>
           <option value="Resigned">Resigned</option>
         </select>
         <select className="input w-auto" value={filters.sortBy} onChange={(e) => changeFilter('sortBy', e.target.value)}>
-          <option value="name">Sắp xếp: Tên A→Z</option>
-          <option value="salary_desc">Lương giảm dần</option>
-          <option value="salary_asc">Lương tăng dần</option>
-          <option value="start_date">Ngày vào làm</option>
+          <option value="name">Sort: Name A→Z</option>
+          <option value="salary_desc">Salary: high to low</option>
+          <option value="salary_asc">Salary: low to high</option>
+          <option value="start_date">Start date</option>
         </select>
-        <button className="btn-primary">Tìm</button>
-        <button type="button" className="btn border-transparent" onClick={resetFilters}>Xóa lọc</button>
+        <button className="btn-primary">Search</button>
+        <button type="button" className="btn border-transparent" onClick={resetFilters}>Clear filters</button>
       </form>
 
       {error && <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-red-800">{error}</div>}
@@ -153,22 +153,22 @@ export default function StaffList({ flash, goTo }: Props) {
           <thead>
             <tr>
               <th className={th}>#</th>
-              <th className={`${th} cursor-pointer hover:text-slate-800`} onClick={() => sortBy('name')}>Họ tên{arrow('name')}</th>
-              <th className={th}>Liên hệ</th>
-              <th className={th}>Rạp</th>
-              <th className={th}>Chức vụ</th>
-              <th className={th}>Quản lý</th>
-              <th className={`${th} cursor-pointer text-right hover:text-slate-800`} onClick={() => sortBy('salary')}>Lương{arrow('salary')}</th>
-              <th className={`${th} cursor-pointer hover:text-slate-800`} onClick={() => sortBy('start_date')}>Vào làm{arrow('start_date')}</th>
-              <th className={th}>Trạng thái</th>
-              <th className={`${th} text-right`}>Booking đã xử lý</th>
+              <th className={`${th} cursor-pointer hover:text-slate-800`} onClick={() => sortBy('name')}>Name{arrow('name')}</th>
+              <th className={th}>Contact</th>
+              <th className={th}>Cinema</th>
+              <th className={th}>Position</th>
+              <th className={th}>Supervisor</th>
+              <th className={`${th} cursor-pointer text-right hover:text-slate-800`} onClick={() => sortBy('salary')}>Salary{arrow('salary')}</th>
+              <th className={`${th} cursor-pointer hover:text-slate-800`} onClick={() => sortBy('start_date')}>Start date{arrow('start_date')}</th>
+              <th className={th}>Status</th>
+              <th className={`${th} text-right`}>Bookings handled</th>
               <th className={th}></th>
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={11} className="py-8 text-center text-slate-500">Đang tải...</td></tr>}
+            {loading && <tr><td colSpan={11} className="py-8 text-center text-slate-500">Loading...</td></tr>}
             {!loading && rows.length === 0 && (
-              <tr><td colSpan={11} className="py-8 text-center text-slate-500">Không có nhân viên phù hợp</td></tr>
+              <tr><td colSpan={11} className="py-8 text-center text-slate-500">No matching staff</td></tr>
             )}
             {!loading && rows.map((r) => (
               <tr key={r.UserID} className="hover:bg-slate-50">
@@ -193,15 +193,15 @@ export default function StaffList({ flash, goTo }: Props) {
                 </td>
                 <td className={`${td} text-right`}>{r.ProcessedBookings}</td>
                 <td className={`${td} whitespace-nowrap`}>
-                  <button className="btn px-2 py-1 text-xs" onClick={() => goTo({ name: 'form', editId: r.UserID })}>Sửa</button>{' '}
-                  <button className="btn-danger px-2 py-1 text-xs" onClick={() => remove(r)}>Xóa</button>
+                  <button className="btn px-2 py-1 text-xs" onClick={() => goTo({ name: 'form', editId: r.UserID })}>Edit</button>{' '}
+                  <button className="btn-danger px-2 py-1 text-xs" onClick={() => remove(r)}>Delete</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-slate-500">{rows.length} nhân viên</p>
+      <p className="mt-3 text-xs text-slate-500">{rows.length} staff</p>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-// Gọi backend + kiểu dữ liệu dùng chung
+// Backend calls + shared types
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
@@ -24,39 +24,61 @@ export type Manager = { UserID: number; Name: string; Salary: string }
 export type Genre = { GenreID: number; GenreName: string }
 export type Room = { CinemaID: number; RoomNumber: number; RoomType: string; Capacity: number }
 
-// ---- Xem toàn bộ database (/api/schema, /api/tables/:name) ----
-export type TableGroup = {
-  key: string
-  title: string
-  owner: string
-  tables: { name: string; rows: number | null }[]   // rows = null: bảng chưa được tạo
+// ---- Ca: screenings ----
+export type ScreeningLoad = {
+  StartTime: string; EndTime: string; MovieID: number; Title: string; Duration: number
+  Format: string; Capacity: number; SoldSeats: number
 }
-export type DbRoutine = { name: string; type: 'PROCEDURE' | 'FUNCTION' }
-export type DbTrigger = { name: string; timing: string; event: string; tableName: string }
-export type SchemaInfo = { groups: TableGroup[]; routines: DbRoutine[]; triggers: DbTrigger[] }
+export type OccupancyResult = { result: string | null; screenings: ScreeningLoad[] }
 
-export type ColumnInfo = {
-  name: string
-  type: string
-  nullable: 'YES' | 'NO'
-  defaultValue: string | null
-  extra: string
-  primaryKey: boolean
-  unique: boolean
-  derived: boolean
-  references: { table: string; column: string }[]
+// ---- Hoang: bookings ----
+export type ClientPoints = {
+  UserID: number; Name: string; Email: string; RewardPoints: number
+  SumEarnedPoints: string | number; Bookings: number; PaidBookings: string | number
 }
-export type TableData = {
-  table: string
-  columns: ColumnInfo[]
-  hiddenColumns: string[]
-  checks: { name: string; clause: string }[]
-  triggers: { name: string; timing: string; event: string }[]
-  rows: Record<string, unknown>[]
+export type BookingRow = {
+  BookingID: number; ClientID: number; ClientName: string; BookingTime: string; Channel: string; Status: string
+  PromoCode: string | null; TotalAmount: string; EarnedPoints: number | null
+  Tickets: number; Combos: number; PaymentStatus: string
+}
+export type TicketRow = {
+  TicketNo: number; CinemaID: number; RoomNumber: number; Seat: string; SeatType: string
+  ScreenDate: string; StartTime: string; Format: string; Title: string; Price: string; Status: string
+}
+export type ItemRow = {
+  ProductID: number; ProductName: string; ProductType: string; Quantity: number; UnitPrice: string; LineTotal: string
+  TicketCount: number | null; SeatType: string | null; Format: string | null; StartDate: string | null; EndDate: string | null
+}
+export type PaymentRow = {
+  PaymentID: number; Amount: string; Method: string; Partner: string | null; Status: string
+  PaymentTime: string; TransactionRef: string | null
+}
+export type BookingInfo = {
+  BookingID: number; ClientID: number; ClientName: string; RewardPoints: number; BookingTime: string
+  Channel: string; Status: string; TotalAmount: string; EarnedPoints: number | null
+  PromoCode: string | null; DiscountType: string | null; DiscountValue: string | null
+}
+export type BookingDetail = {
+  booking: BookingInfo; tickets: TicketRow[]; items: ItemRow[]; payments: PaymentRow[]
+  breakdown: {
+    validTickets: number; comboSeats: number; chargedTickets: number
+    ticketAmount: number; productAmount: number; subtotal: number; discount: number
+    expectedTotal: number; paid: boolean; expectedPoints: number | null
+  }
 }
 
-// Gọi API; nếu lỗi thì ném ra đúng thông báo backend trả về
-// (chính là MESSAGE_TEXT của SIGNAL trong procedure/trigger)
+// ---- Tai: reviews and combos ----
+export type ReviewStat = {
+  MovieID: number; Title: string; Language: string; ReleaseDate: string
+  TotalReviews: number; AvgScore: string; TotalLikes: string | number
+}
+export type MovieReviewRow = {
+  ReviewID: number; ClientName: string; BookingID: number; Score: number; LikeCount: number; Comment: string; CreatedAt: string
+}
+export type ComboCheck = { result: string; booking: BookingInfo | null; combos: ItemRow[]; tickets: TicketRow[] }
+
+// Call the API; on error throw exactly the message returned by the backend
+// (which is the MESSAGE_TEXT of SIGNAL in a procedure/trigger)
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   let res: Response
   try {
@@ -65,19 +87,19 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
       ...options,
     })
   } catch {
-    throw new Error('Không kết nối được backend. Hãy chạy "npm run dev" trong thư mục backend.')
+    throw new Error('Cannot connect to the backend. Run "npm run dev" in the backend folder.')
   }
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || `Lỗi ${res.status}`)
+  if (!res.ok) throw new Error(data.error || `Error ${res.status}`)
   return data as T
 }
 
-// Tạo query string, bỏ qua giá trị rỗng
+// Build a query string, skipping empty values
 export function toQuery(params: Record<string, string>) {
   const q = new URLSearchParams()
   Object.entries(params).forEach(([k, v]) => v !== '' && q.append(k, v))
   return q.toString() ? '?' + q.toString() : ''
 }
 
-export const formatMoney = (v: string | number) => Number(v).toLocaleString('vi-VN') + ' đ'
+export const formatMoney = (v: string | number) => Number(v).toLocaleString('en-US') + ' VND'
 export const formatDate = (d: string) => (d ? d.split('-').reverse().join('/') : '')
