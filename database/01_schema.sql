@@ -22,9 +22,7 @@ DROP DATABASE IF EXISTS cinema;
 CREATE DATABASE cinema CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE cinema;
 
--- ---------------------------------------------------------------------
 -- MODULE 1: USER  (Vinh)
--- ---------------------------------------------------------------------
 CREATE TABLE Cinema (
     CinemaID    INT AUTO_INCREMENT PRIMARY KEY,
     CinemaName  VARCHAR(100) NOT NULL UNIQUE,
@@ -37,10 +35,10 @@ CREATE TABLE Users (
     BirthDate       DATE         NOT NULL,
     Email           VARCHAR(100) NOT NULL,
     Phone           VARCHAR(15)  NOT NULL,
-    HashedPassword  CHAR(64)     NOT NULL,          -- SHA-256 hex, không lưu mật khẩu gốc
+    HashedPassword  CHAR(64)     NOT NULL, -- SHA-256 hex, không lưu mật khẩu gốc
     UserType        VARCHAR(10)  NOT NULL,
-    CONSTRAINT uq_users_email UNIQUE (Email),       -- RB4: khóa dự tuyển
-    CONSTRAINT uq_users_phone UNIQUE (Phone),       -- RB4: khóa dự tuyển
+    CONSTRAINT uq_users_email UNIQUE (Email),      
+    CONSTRAINT uq_users_phone UNIQUE (Phone),       
     CONSTRAINT chk_users_type  CHECK (UserType IN ('Client','Staff')),
     CONSTRAINT chk_users_email CHECK (Email REGEXP '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$'),
     CONSTRAINT chk_users_phone CHECK (Phone REGEXP '^0[0-9]{9}$')
@@ -76,9 +74,7 @@ CREATE TABLE Staff (
     CONSTRAINT chk_staff_not_self CHECK (SupervisorID IS NULL OR SupervisorID <> UserID)
 );
 
--- ---------------------------------------------------------------------
 -- MODULE 2: CINEMA AND MOVIE  (Ca)
--- ---------------------------------------------------------------------
 CREATE TABLE ScreeningRoom (
     CinemaID    INT          NOT NULL,
     RoomNumber  INT          NOT NULL,
@@ -165,9 +161,7 @@ CREATE TABLE Screening (
     CONSTRAINT chk_screening_format CHECK (Format IN ('2D','3D'))
 );
 
--- ---------------------------------------------------------------------
 -- MODULE 4 (phần cần tạo trước Booking): TicketCombo  (Tài)
--- ---------------------------------------------------------------------
 CREATE TABLE TicketCombo (
     TicketComboID  INT AUTO_INCREMENT PRIMARY KEY,
     ComboName      VARCHAR(100)  NOT NULL,
@@ -184,9 +178,7 @@ CREATE TABLE TicketCombo (
     CONSTRAINT chk_tc_price     CHECK (ComboPrice >= 0)                    -- RB1 (M4)
 );
 
--- ---------------------------------------------------------------------
 -- MODULE 3: BOOKING AND PAYMENT  (Hoàng)
--- ---------------------------------------------------------------------
 CREATE TABLE Promotion (
     PromotionID    INT AUTO_INCREMENT PRIMARY KEY,
     PromoCode      VARCHAR(20)   NOT NULL UNIQUE,
@@ -204,10 +196,10 @@ CREATE TABLE Promotion (
 
 CREATE TABLE Booking (
     BookingID      INT AUTO_INCREMENT PRIMARY KEY,
-    ClientID       INT           NOT NULL,          -- Place: tham gia toàn phần
-    StaffID        INT           NULL,              -- Process: chỉ có khi bán tại quầy
-    PromotionID    INT           NULL,              -- Apply
-    TicketComboID  INT           NULL,              -- Use
+    ClientID       INT           NOT NULL, -- Place: tham gia toàn phần
+    StaffID        INT           NULL, -- Process: chỉ có khi bán tại quầy
+    PromotionID    INT           NULL, -- Apply
+    TicketComboID  INT           NULL,  
     BookingTime    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     Channel        VARCHAR(10)   NOT NULL,
     Status         VARCHAR(10)   NOT NULL DEFAULT 'Holding',
@@ -226,10 +218,10 @@ CREATE TABLE Booking (
 );
 
 CREATE TABLE Ticket (
-    BookingID       INT           NOT NULL,         -- Include: quan hệ xác định
+    BookingID       INT           NOT NULL, -- Include: quan hệ xác định
     TicketNo        INT           NOT NULL,
-    CinemaID        INT           NOT NULL,         -- dùng chung cho khóa Seat và khóa Screening
-    RoomNumber      INT           NOT NULL,         --   => tự đảm bảo RB2 (ghế thuộc đúng phòng của suất chiếu)
+    CinemaID        INT           NOT NULL, -- dùng chung cho khóa Seat và khóa Screening
+    RoomNumber      INT           NOT NULL, --   => tự đảm bảo RB2 (ghế thuộc đúng phòng của suất chiếu)
     SeatRow         CHAR(1)       NOT NULL,
     SeatNumber      INT           NOT NULL,
     ScreenDate      DATE          NOT NULL,
@@ -237,7 +229,7 @@ CREATE TABLE Ticket (
     Price           DECIMAL(12,0) NOT NULL,
     Status          VARCHAR(12)   NOT NULL DEFAULT 'Valid',
     CheckInTime     DATETIME      NULL,
-    CheckInStaffID  INT           NULL,             -- Check
+    CheckInStaffID  INT           NULL, -- Check
     PRIMARY KEY (BookingID, TicketNo),
     CONSTRAINT fk_ticket_booking   FOREIGN KEY (BookingID) REFERENCES Booking(BookingID),
     CONSTRAINT fk_ticket_seat      FOREIGN KEY (CinemaID, RoomNumber, SeatRow, SeatNumber)
@@ -246,15 +238,15 @@ CREATE TABLE Ticket (
                                    REFERENCES Screening(CinemaID, RoomNumber, ScreenDate, StartTime),
     CONSTRAINT fk_ticket_checker   FOREIGN KEY (CheckInStaffID) REFERENCES Staff(UserID),
     CONSTRAINT chk_ticket_no      CHECK (TicketNo > 0),
-    CONSTRAINT chk_ticket_price   CHECK (Price >= 0),                                         -- RB7
+    CONSTRAINT chk_ticket_price   CHECK (Price >= 0), -- RB7
     CONSTRAINT chk_ticket_status  CHECK (Status IN ('Valid','CheckedIn','Exchanged','Cancelled')),
-    CONSTRAINT chk_ticket_checkin CHECK ((Status = 'CheckedIn' AND CheckInTime IS NOT NULL) OR   -- RB7
+    CONSTRAINT chk_ticket_checkin CHECK ((Status = 'CheckedIn' AND CheckInTime IS NOT NULL) OR -- RB7
                                          (Status <> 'CheckedIn' AND CheckInTime IS NULL))
 );
 
 CREATE TABLE Payment (
     PaymentID       INT AUTO_INCREMENT PRIMARY KEY,
-    BookingID       INT           NOT NULL,         -- Pay
+    BookingID       INT           NOT NULL,-- Pay
     Amount          DECIMAL(12,0) NOT NULL,
     Method          VARCHAR(10)   NOT NULL,
     Partner         VARCHAR(30)   NULL,
@@ -269,9 +261,7 @@ CREATE TABLE Payment (
                                          (Method <> 'Cash' AND Partner IS NOT NULL))
 );
 
--- ---------------------------------------------------------------------
 -- MODULE 4: COMBO AND FEEDBACK  (Tài)
--- ---------------------------------------------------------------------
 CREATE TABLE Product (
     ProductID    INT AUTO_INCREMENT PRIMARY KEY,
     ProductName  VARCHAR(100)  NOT NULL,
