@@ -22,7 +22,9 @@ DROP DATABASE IF EXISTS cinema;
 CREATE DATABASE cinema CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE cinema;
 
+-- ---------------------------------------------------------------------
 -- MODULE 1: USER  (Vinh)
+-- ---------------------------------------------------------------------
 CREATE TABLE Cinema (
     CinemaID    INT AUTO_INCREMENT PRIMARY KEY,
     CinemaName  VARCHAR(100) NOT NULL UNIQUE,
@@ -35,10 +37,10 @@ CREATE TABLE Users (
     BirthDate       DATE         NOT NULL,
     Email           VARCHAR(100) NOT NULL,
     Phone           VARCHAR(15)  NOT NULL,
-    HashedPassword  CHAR(64)     NOT NULL, -- SHA-256 hex, không lưu mật khẩu gốc
+    HashedPassword  CHAR(64)     NOT NULL,          -- SHA-256 hex, không lưu mật khẩu gốc
     UserType        VARCHAR(10)  NOT NULL,
-    CONSTRAINT uq_users_email UNIQUE (Email),      
-    CONSTRAINT uq_users_phone UNIQUE (Phone),       
+    CONSTRAINT uq_users_email UNIQUE (Email),       -- RB4: khóa dự tuyển
+    CONSTRAINT uq_users_phone UNIQUE (Phone),       -- RB4: khóa dự tuyển
     CONSTRAINT chk_users_type  CHECK (UserType IN ('Client','Staff')),
     CONSTRAINT chk_users_email CHECK (Email REGEXP '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$'),
     CONSTRAINT chk_users_phone CHECK (Phone REGEXP '^0[0-9]{9}$')
@@ -74,7 +76,9 @@ CREATE TABLE Staff (
     CONSTRAINT chk_staff_not_self CHECK (SupervisorID IS NULL OR SupervisorID <> UserID)
 );
 
+-- ---------------------------------------------------------------------
 -- MODULE 2: CINEMA AND MOVIE  (Ca)
+-- ---------------------------------------------------------------------
 CREATE TABLE ScreeningRoom (
     CinemaID    INT          NOT NULL,
     RoomNumber  INT          NOT NULL,
@@ -161,24 +165,10 @@ CREATE TABLE Screening (
     CONSTRAINT chk_screening_format CHECK (Format IN ('2D','3D'))
 );
 
--- MODULE 4 (phần cần tạo trước Booking): TicketCombo  (Tài)
-CREATE TABLE TicketCombo (
-    TicketComboID  INT AUTO_INCREMENT PRIMARY KEY,
-    ComboName      VARCHAR(100)  NOT NULL,
-    StartDate      DATE          NOT NULL,
-    EndDate        DATE          NOT NULL,
-    Format         VARCHAR(5)    NOT NULL,
-    SeatType       VARCHAR(10)   NOT NULL,
-    SeatCount      INT           NOT NULL,
-    ComboPrice     DECIMAL(12,0) NOT NULL,
-    CONSTRAINT chk_tc_dates     CHECK (StartDate <= EndDate),              -- RB3 (M4)
-    CONSTRAINT chk_tc_format    CHECK (Format IN ('2D','3D')),
-    CONSTRAINT chk_tc_seattype  CHECK (SeatType IN ('Standard','VIP','Couple')),
-    CONSTRAINT chk_tc_seatcount CHECK (SeatCount > 0),
-    CONSTRAINT chk_tc_price     CHECK (ComboPrice >= 0)                    -- RB1 (M4)
-);
 
+-- ---------------------------------------------------------------------
 -- MODULE 3: BOOKING AND PAYMENT  (Hoàng)
+-- ---------------------------------------------------------------------
 CREATE TABLE Promotion (
     PromotionID    INT AUTO_INCREMENT PRIMARY KEY,
     PromoCode      VARCHAR(20)   NOT NULL UNIQUE,
@@ -196,19 +186,17 @@ CREATE TABLE Promotion (
 
 CREATE TABLE Booking (
     BookingID      INT AUTO_INCREMENT PRIMARY KEY,
-    ClientID       INT           NOT NULL, -- Place: tham gia toàn phần
-    StaffID        INT           NULL, -- Process: chỉ có khi bán tại quầy
-    PromotionID    INT           NULL, -- Apply
-    TicketComboID  INT           NULL,  
+    ClientID       INT           NOT NULL,
+    StaffID        INT           NULL,
+    PromotionID    INT           NULL,
     BookingTime    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     Channel        VARCHAR(10)   NOT NULL,
     Status         VARCHAR(10)   NOT NULL DEFAULT 'Holding',
-    TotalAmount    DECIMAL(12,0) NOT NULL DEFAULT 0, -- dẫn xuất, do trigger 2.2.2 cập nhật
-    EarnedPoints   INT           NULL,               -- dẫn xuất, chỉ có giá trị khi đã thanh toán
-    CONSTRAINT fk_booking_client FOREIGN KEY (ClientID)      REFERENCES Client(UserID),
-    CONSTRAINT fk_booking_staff  FOREIGN KEY (StaffID)       REFERENCES Staff(UserID),
-    CONSTRAINT fk_booking_promo  FOREIGN KEY (PromotionID)   REFERENCES Promotion(PromotionID),
-    CONSTRAINT fk_booking_combo  FOREIGN KEY (TicketComboID) REFERENCES TicketCombo(TicketComboID),
+    TotalAmount    DECIMAL(12,0) NOT NULL DEFAULT 0,
+    EarnedPoints   INT           NULL,
+    CONSTRAINT fk_booking_client FOREIGN KEY (ClientID)    REFERENCES Client(UserID),
+    CONSTRAINT fk_booking_staff  FOREIGN KEY (StaffID)     REFERENCES Staff(UserID),
+    CONSTRAINT fk_booking_promo  FOREIGN KEY (PromotionID) REFERENCES Promotion(PromotionID),
     CONSTRAINT chk_booking_channel CHECK (Channel IN ('Online','Counter')),
     CONSTRAINT chk_booking_status  CHECK (Status IN ('Holding','Paid','Cancelled','Expired')),
     CONSTRAINT chk_booking_staff   CHECK ((Channel = 'Counter' AND StaffID IS NOT NULL) OR
@@ -218,10 +206,10 @@ CREATE TABLE Booking (
 );
 
 CREATE TABLE Ticket (
-    BookingID       INT           NOT NULL, -- Include: quan hệ xác định
+    BookingID       INT           NOT NULL,         -- Include: quan hệ xác định
     TicketNo        INT           NOT NULL,
-    CinemaID        INT           NOT NULL, -- dùng chung cho khóa Seat và khóa Screening
-    RoomNumber      INT           NOT NULL, --   => tự đảm bảo RB2 (ghế thuộc đúng phòng của suất chiếu)
+    CinemaID        INT           NOT NULL,         -- dùng chung cho khóa Seat và khóa Screening
+    RoomNumber      INT           NOT NULL,         --   => tự đảm bảo RB2 (ghế thuộc đúng phòng của suất chiếu)
     SeatRow         CHAR(1)       NOT NULL,
     SeatNumber      INT           NOT NULL,
     ScreenDate      DATE          NOT NULL,
@@ -229,7 +217,7 @@ CREATE TABLE Ticket (
     Price           DECIMAL(12,0) NOT NULL,
     Status          VARCHAR(12)   NOT NULL DEFAULT 'Valid',
     CheckInTime     DATETIME      NULL,
-    CheckInStaffID  INT           NULL, -- Check
+    CheckInStaffID  INT           NULL,             -- Check
     PRIMARY KEY (BookingID, TicketNo),
     CONSTRAINT fk_ticket_booking   FOREIGN KEY (BookingID) REFERENCES Booking(BookingID),
     CONSTRAINT fk_ticket_seat      FOREIGN KEY (CinemaID, RoomNumber, SeatRow, SeatNumber)
@@ -238,15 +226,15 @@ CREATE TABLE Ticket (
                                    REFERENCES Screening(CinemaID, RoomNumber, ScreenDate, StartTime),
     CONSTRAINT fk_ticket_checker   FOREIGN KEY (CheckInStaffID) REFERENCES Staff(UserID),
     CONSTRAINT chk_ticket_no      CHECK (TicketNo > 0),
-    CONSTRAINT chk_ticket_price   CHECK (Price >= 0), -- RB7
+    CONSTRAINT chk_ticket_price   CHECK (Price >= 0),                                         -- RB7
     CONSTRAINT chk_ticket_status  CHECK (Status IN ('Valid','CheckedIn','Exchanged','Cancelled')),
-    CONSTRAINT chk_ticket_checkin CHECK ((Status = 'CheckedIn' AND CheckInTime IS NOT NULL) OR -- RB7
+    CONSTRAINT chk_ticket_checkin CHECK ((Status = 'CheckedIn' AND CheckInTime IS NOT NULL) OR   -- RB7
                                          (Status <> 'CheckedIn' AND CheckInTime IS NULL))
 );
 
 CREATE TABLE Payment (
     PaymentID       INT AUTO_INCREMENT PRIMARY KEY,
-    BookingID       INT           NOT NULL,-- Pay
+    BookingID       INT           NOT NULL,         -- Pay
     Amount          DECIMAL(12,0) NOT NULL,
     Method          VARCHAR(10)   NOT NULL,
     Partner         VARCHAR(30)   NULL,
@@ -261,7 +249,9 @@ CREATE TABLE Payment (
                                          (Method <> 'Cash' AND Partner IS NOT NULL))
 );
 
+-- ---------------------------------------------------------------------
 -- MODULE 4: COMBO AND FEEDBACK  (Tài)
+-- ---------------------------------------------------------------------
 CREATE TABLE Product (
     ProductID    INT AUTO_INCREMENT PRIMARY KEY,
     ProductName  VARCHAR(100)  NOT NULL,
@@ -269,8 +259,8 @@ CREATE TABLE Product (
     Price        DECIMAL(12,0) NOT NULL,
     ImageURL     VARCHAR(255),
     ProductType  VARCHAR(10)   NOT NULL,
-    CONSTRAINT chk_product_price CHECK (Price >= 0),                                  -- RB1
-    CONSTRAINT chk_product_type  CHECK (ProductType IN ('FoodCombo','SingleItem'))
+    CONSTRAINT chk_product_price CHECK (Price >= 0),
+    CONSTRAINT chk_product_type  CHECK (ProductType IN ('Combo','SingleItem'))
 );
 
 CREATE TABLE SingleItem (
@@ -283,25 +273,30 @@ CREATE TABLE SingleItem (
     CONSTRAINT chk_single_size     CHECK (Size IS NULL OR Size IN ('S','M','L'))
 );
 
-CREATE TABLE FoodCombo (
+CREATE TABLE Combo (
     ProductID      INT PRIMARY KEY,
     StartDate      DATE          NOT NULL,
     EndDate        DATE          NOT NULL,
     DiscountPrice  DECIMAL(12,0) NOT NULL,
-    CONSTRAINT fk_foodcombo_product FOREIGN KEY (ProductID) REFERENCES Product(ProductID),
-    CONSTRAINT chk_foodcombo_dates CHECK (StartDate <= EndDate),                       -- RB3
-    CONSTRAINT chk_foodcombo_price CHECK (DiscountPrice >= 0)                          -- RB1
-    -- DiscountPrice <= Product.Price: so sánh 2 bảng -> trigger
+    TicketCount    INT           NOT NULL, -- Bắt buộc kèm vé
+    SeatType       VARCHAR(10)   NOT NULL,
+    Format         VARCHAR(5)    NOT NULL,
+    CONSTRAINT fk_combo_product    FOREIGN KEY (ProductID) REFERENCES Product(ProductID),
+    CONSTRAINT chk_combo_dates     CHECK (StartDate <= EndDate),
+    CONSTRAINT chk_combo_price     CHECK (DiscountPrice >= 0),
+    CONSTRAINT chk_combo_tcount    CHECK (TicketCount > 0),
+    CONSTRAINT chk_combo_seattype  CHECK (SeatType IN ('Standard','VIP','Couple')),
+    CONSTRAINT chk_combo_format    CHECK (Format IN ('2D','3D'))
 );
 
 CREATE TABLE ComboDetail (
-    FoodComboID   INT NOT NULL,
-    SingleItemID  INT NOT NULL,                     -- chỉ tham chiếu SingleItem => RB2 (không lồng combo)
+    ComboID       INT NOT NULL,
+    SingleItemID  INT NOT NULL,
     Quantity      INT NOT NULL,
-    PRIMARY KEY (FoodComboID, SingleItemID),
-    CONSTRAINT fk_cd_combo FOREIGN KEY (FoodComboID)  REFERENCES FoodCombo(ProductID),
+    PRIMARY KEY (ComboID, SingleItemID),
+    CONSTRAINT fk_cd_combo FOREIGN KEY (ComboID)      REFERENCES Combo(ProductID),
     CONSTRAINT fk_cd_item  FOREIGN KEY (SingleItemID) REFERENCES SingleItem(ProductID),
-    CONSTRAINT chk_cd_qty CHECK (Quantity > 0)
+    CONSTRAINT chk_cd_qty  CHECK (Quantity > 0)
 );
 
 CREATE TABLE OrderItem (

@@ -307,15 +307,12 @@ DELIMITER ;
 DELIMITER $$
 
 DROP FUNCTION IF EXISTS fn_CalcBookingTotal $$
-CREATE FUNCTION fn_CalcBookingTotal(p_BookingID INT, p_PromotionID INT, p_TicketComboID INT)
+CREATE FUNCTION fn_CalcBookingTotal(p_BookingID INT, p_PromotionID INT)
 RETURNS DECIMAL(12,0)
 NOT DETERMINISTIC
 READS SQL DATA
 BEGIN
-    DECLARE v_ticket_count   INT DEFAULT 0;
-    DECLARE v_seat_count     INT DEFAULT 0;
-    DECLARE v_combo_price    DECIMAL(12,0) DEFAULT 0;
-    DECLARE v_extra_amount   DECIMAL(14,2) DEFAULT 0;
+    DECLARE v_combo_seats    INT DEFAULT 0;
     DECLARE v_ticket_amount  DECIMAL(14,2) DEFAULT 0;
     DECLARE v_product_amount DECIMAL(14,2) DEFAULT 0;
     DECLARE v_subtotal       DECIMAL(14,2) DEFAULT 0;
@@ -324,32 +321,19 @@ BEGIN
     DECLARE v_type           VARCHAR(10);
     DECLARE v_value          DECIMAL(12,2);
 
-    IF p_TicketComboID IS NULL THEN
-        SELECT COALESCE(SUM(Price), 0) INTO v_ticket_amount
-        FROM Ticket
-        WHERE BookingID = p_BookingID AND Status IN ('Valid','CheckedIn');
-    ELSE
-        SELECT COUNT(*) INTO v_ticket_count
-        FROM Ticket
-        WHERE BookingID = p_BookingID AND Status IN ('Valid','CheckedIn');
+    SELECT COALESCE(SUM(oi.Quantity * c.TicketCount), 0) INTO v_combo_seats
+    FROM OrderItem oi
+    JOIN Combo c ON c.ProductID = oi.ProductID
+    WHERE oi.BookingID = p_BookingID;
 
-        IF v_ticket_count > 0 THEN
-            SELECT SeatCount, ComboPrice INTO v_seat_count, v_combo_price
-            FROM TicketCombo
-            WHERE TicketComboID = p_TicketComboID;
-
-            SELECT COALESCE(SUM(t.Price), 0) INTO v_extra_amount
-            FROM Ticket t
-            WHERE t.BookingID = p_BookingID
-              AND t.Status IN ('Valid','CheckedIn')
-              AND (SELECT COUNT(*) FROM Ticket t2
-                   WHERE t2.BookingID = p_BookingID
-                     AND t2.Status IN ('Valid','CheckedIn')
-                     AND t2.TicketNo < t.TicketNo) >= v_seat_count;
-
-            SET v_ticket_amount = v_combo_price + v_extra_amount;
-        END IF;
-    END IF;
+    SELECT COALESCE(SUM(t.Price), 0) INTO v_ticket_amount
+    FROM Ticket t
+    WHERE t.BookingID = p_BookingID
+      AND t.Status IN ('Valid','CheckedIn')
+      AND (SELECT COUNT(*) FROM Ticket t2
+           WHERE t2.BookingID = p_BookingID
+             AND t2.Status IN ('Valid','CheckedIn')
+             AND t2.TicketNo < t.TicketNo) >= v_combo_seats;
 
     SELECT COALESCE(SUM(Quantity * UnitPrice), 0) INTO v_product_amount
     FROM OrderItem
@@ -359,8 +343,7 @@ BEGIN
 
     IF p_PromotionID IS NOT NULL THEN
         SELECT DiscountType, DiscountValue INTO v_type, v_value
-        FROM Promotion
-        WHERE PromotionID = p_PromotionID;
+        FROM Promotion WHERE PromotionID = p_PromotionID;
 
         IF v_type = 'Percentage' THEN
             SET v_discount = v_subtotal * v_value / 100;
@@ -369,11 +352,7 @@ BEGIN
         END IF;
     END IF;
 
-    SET v_total = v_subtotal - v_discount;
-    IF v_total < 0 THEN
-        SET v_total = 0;
-    END IF;
-
+    SET v_total = GREATEST(v_subtotal - v_discount, 0);
     RETURN ROUND(v_total, 0);
 END $$
 
@@ -428,7 +407,7 @@ BEGIN
         CALL sp_CheckPromotion(NEW.PromotionID, NEW.BookingTime, NEW.BookingID);
     END IF;
 
-    SET NEW.TotalAmount = fn_CalcBookingTotal(NEW.BookingID, NEW.PromotionID, NEW.TicketComboID);
+    SET NEW.TotalAmount = fn_CalcBookingTotal(NEW.BookingID, NEW.PromotionID);
 
     IF EXISTS (SELECT 1 FROM Payment WHERE BookingID = NEW.BookingID AND Status = 'Success') THEN
         SET NEW.EarnedPoints = FLOOR(NEW.TotalAmount / 10000);
@@ -521,7 +500,7 @@ CREATE TRIGGER trg_ticket_ai AFTER INSERT ON Ticket
 FOR EACH ROW
 BEGIN
     UPDATE Booking
-       SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID, TicketComboID)
+       SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID)
      WHERE BookingID = NEW.BookingID;
 END $$
 
@@ -531,7 +510,7 @@ FOR EACH ROW
 BEGIN
     IF NEW.Price <> OLD.Price OR NEW.Status <> OLD.Status THEN
         UPDATE Booking
-           SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID, TicketComboID)
+           SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID)
          WHERE BookingID = NEW.BookingID;
     END IF;
 END $$
@@ -541,7 +520,7 @@ CREATE TRIGGER trg_ticket_ad AFTER DELETE ON Ticket
 FOR EACH ROW
 BEGIN
     UPDATE Booking
-       SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID, TicketComboID)
+       SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID)
      WHERE BookingID = OLD.BookingID;
 END $$
 
@@ -550,7 +529,7 @@ CREATE TRIGGER trg_orderitem_ai AFTER INSERT ON OrderItem
 FOR EACH ROW
 BEGIN
     UPDATE Booking
-       SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID, TicketComboID)
+       SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID)
      WHERE BookingID = NEW.BookingID;
 END $$
 
@@ -559,7 +538,7 @@ CREATE TRIGGER trg_orderitem_au AFTER UPDATE ON OrderItem
 FOR EACH ROW
 BEGIN
     UPDATE Booking
-       SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID, TicketComboID)
+       SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID)
      WHERE BookingID IN (OLD.BookingID, NEW.BookingID);
 END $$
 
@@ -568,7 +547,7 @@ CREATE TRIGGER trg_orderitem_ad AFTER DELETE ON OrderItem
 FOR EACH ROW
 BEGIN
     UPDATE Booking
-       SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID, TicketComboID)
+       SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID)
      WHERE BookingID = OLD.BookingID;
 END $$
 
@@ -578,7 +557,7 @@ FOR EACH ROW
 BEGIN
     IF NEW.Status = 'Success' AND OLD.Status <> 'Success' THEN
         UPDATE Booking
-           SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID, TicketComboID)
+           SET TotalAmount = fn_CalcBookingTotal(BookingID, PromotionID)
          WHERE BookingID = NEW.BookingID;
     END IF;
 END $$
@@ -596,3 +575,174 @@ DELIMITER ;
 --   * RB6: chỉ được review sau khi đã mua (booking Paid, đúng client...)
 --   * RB7: mỗi client 1 review cho 1 phim, 1 service review cho 1 booking
 -- =====================================================================
+
+DELIMITER $$
+
+DROP TRIGGER IF EXISTS trg_combo_bi $$
+CREATE TRIGGER trg_combo_bi BEFORE INSERT ON Combo
+FOR EACH ROW
+BEGIN
+    DECLARE v_price DECIMAL(12,0);
+    DECLARE v_type  VARCHAR(10);
+
+    SELECT Price, ProductType INTO v_price, v_type
+    FROM Product WHERE ProductID = NEW.ProductID;
+
+    IF v_type <> 'Combo' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ProductType phải là Combo mới được thêm vào bảng Combo';
+    END IF;
+    IF NEW.DiscountPrice > v_price THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Giá khuyến mãi (DiscountPrice) không được lớn hơn giá gốc (Price)';
+    END IF;
+END $$
+
+DROP TRIGGER IF EXISTS trg_combo_bu $$
+CREATE TRIGGER trg_combo_bu BEFORE UPDATE ON Combo
+FOR EACH ROW
+BEGIN
+    DECLARE v_price DECIMAL(12,0);
+    SELECT Price INTO v_price FROM Product WHERE ProductID = NEW.ProductID;
+
+    IF NEW.DiscountPrice > v_price THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Giá khuyến mãi (DiscountPrice) không được lớn hơn giá gốc (Price)';
+    END IF;
+END $$
+
+DROP TRIGGER IF EXISTS trg_singleitem_bi $$
+CREATE TRIGGER trg_singleitem_bi BEFORE INSERT ON SingleItem
+FOR EACH ROW
+BEGIN
+    IF (SELECT ProductType FROM Product WHERE ProductID = NEW.ProductID) <> 'SingleItem' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ProductType phải là SingleItem mới được thêm vào bảng SingleItem';
+    END IF;
+END $$
+
+DROP TRIGGER IF EXISTS trg_combodetail_bd $$
+CREATE TRIGGER trg_combodetail_bd BEFORE DELETE ON ComboDetail
+FOR EACH ROW
+BEGIN
+    IF (SELECT COUNT(*) FROM ComboDetail WHERE ComboID = OLD.ComboID) <= 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Combo bắt buộc phải có ít nhất 1 món ăn/nước kèm theo';
+    END IF;
+END $$
+
+DROP TRIGGER IF EXISTS trg_orderitem_check_combo_bi $$
+CREATE TRIGGER trg_orderitem_check_combo_bi BEFORE INSERT ON OrderItem
+FOR EACH ROW
+BEGIN
+    DECLARE v_start DATE;
+    DECLARE v_end   DATE;
+    DECLARE v_btime DATETIME;
+
+    SELECT StartDate, EndDate INTO v_start, v_end
+    FROM Combo WHERE ProductID = NEW.ProductID;
+
+    IF v_start IS NOT NULL THEN
+        SELECT BookingTime INTO v_btime FROM Booking WHERE BookingID = NEW.BookingID;
+        IF DATE(v_btime) < v_start OR DATE(v_btime) > v_end THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Combo đã hết hạn hoặc chưa tới ngày áp dụng tại thời điểm đặt';
+        END IF;
+    END IF;
+END $$
+
+DROP TRIGGER IF EXISTS trg_booking_check_combo_bu $$
+CREATE TRIGGER trg_booking_check_combo_bu BEFORE UPDATE ON Booking
+FOR EACH ROW
+BEGIN
+    DECLARE v_check VARCHAR(255);
+    IF NEW.Status = 'Paid' AND OLD.Status <> 'Paid' THEN
+        SET v_check = fn_CheckCombo(NEW.BookingID);
+        IF v_check <> 'OK' THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_check;
+        END IF;
+    END IF;
+END $$
+
+DROP TRIGGER IF EXISTS trg_moviereview_bi $$
+CREATE TRIGGER trg_moviereview_bi BEFORE INSERT ON MovieReview
+FOR EACH ROW
+BEGIN
+    DECLARE v_type    VARCHAR(10);
+    DECLARE v_client  INT;
+    DECLARE v_booking INT;
+    DECLARE v_bclient INT;
+    DECLARE v_bstatus VARCHAR(10);
+
+    SELECT ReviewType, ClientID, BookingID INTO v_type, v_client, v_booking
+    FROM Review WHERE ReviewID = NEW.ReviewID;
+
+    IF v_type <> 'Movie' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ReviewType must be Movie to add to MovieReview';
+    END IF;
+
+    SELECT ClientID, Status INTO v_bclient, v_bstatus
+    FROM Booking WHERE BookingID = v_booking;
+
+    IF v_bclient <> v_client OR v_bstatus <> 'Paid' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Movie revieew can only be made after payment';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM Ticket t
+        JOIN Screening s ON s.CinemaID = t.CinemaID AND s.RoomNumber = t.RoomNumber
+                        AND s.ScreenDate = t.ScreenDate AND s.StartTime = t.StartTime
+        WHERE t.BookingID = v_booking
+          AND s.MovieID = NEW.MovieID
+          AND t.Status IN ('Valid', 'CheckedIn')
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Booking mismatch the movie';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM MovieReview mr
+        JOIN Review r ON r.ReviewID = mr.ReviewID
+        WHERE r.ClientID = v_client AND mr.MovieID = NEW.MovieID
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'review already exists';
+    END IF;
+END $$
+
+DROP TRIGGER IF EXISTS trg_servicereview_bi $$
+CREATE TRIGGER trg_servicereview_bi BEFORE INSERT ON ServiceReview
+FOR EACH ROW
+BEGIN
+    DECLARE v_type    VARCHAR(10);
+    DECLARE v_client  INT;
+    DECLARE v_booking INT;
+    DECLARE v_bclient INT;
+    DECLARE v_bstatus VARCHAR(10);
+
+    SELECT ReviewType, ClientID, BookingID INTO v_type, v_client, v_booking
+    FROM Review WHERE ReviewID = NEW.ReviewID;
+
+    IF v_type <> 'Service' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ReviewType must be Service to add to ServiceReview';
+    END IF;
+
+    SELECT ClientID, Status INTO v_bclient, v_bstatus
+    FROM Booking WHERE BookingID = v_booking;
+
+    IF v_bclient <> v_client OR v_bstatus <> 'Paid' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'review can only be made after payment';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM Ticket
+        WHERE BookingID = v_booking AND CinemaID = NEW.CinemaID AND Status IN ('Valid', 'CheckedIn')
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Booking does not have ticket at this cinema';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM ServiceReview sr
+        JOIN Review r ON r.ReviewID = sr.ReviewID
+        WHERE r.BookingID = v_booking
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Booking already has a review';
+    END IF;
+END $$
+
+DELIMITER ;
